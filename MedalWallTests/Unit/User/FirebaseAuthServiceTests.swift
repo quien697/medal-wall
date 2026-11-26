@@ -57,4 +57,28 @@ struct FirebaseAuthServiceTests {
 
     #expect(!FirebaseAuthService.isGoogleCancellation(unknown))
   }
+
+  // MARK: - Apple cancel
+  // Apple's authorization error domain and codes, written out so a renumbering shows up here.
+  private let appleDomain = "com.apple.AuthenticationServices.AuthorizationError"
+
+  @Test("Apple's cancel code is a cancel")
+  func testAppleCancelIsCancellation() {
+    #expect(FirebaseAuthService.isAppleCancellation(NSError(domain: appleDomain, code: 1001)))
+  }
+
+  @Test("Apple's unknown code is a cancel too")
+  func testAppleUnknownIsCancellation() {
+    #expect(FirebaseAuthService.isAppleCancellation(NSError(domain: appleDomain, code: 1000)))
+  }
+
+  @Test("another Apple error is a failure, not a cancel")
+  func testOtherAppleErrorIsNotCancellation() {
+    #expect(!FirebaseAuthService.isAppleCancellation(NSError(domain: appleDomain, code: 1004)))
+  }
+
+  @Test("Apple's cancel code from another domain is a failure, not a cancel")
+  func testOtherDomainIsNotAppleCancellation() {
+    #expect(!FirebaseAuthService.isAppleCancellation(NSError(domain: NSURLErrorDomain, code: 1001)))
+  }
 }
