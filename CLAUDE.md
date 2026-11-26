@@ -139,6 +139,7 @@ Key value types (not persisted directly): `RaceEvent`, `RaceResult`, `RaceDistan
 - **Edit ViewModels** take `mode: ItemEditMode` (`.add` / `.edit`) and a nullable model; both add and edit share one ViewModel branching on `mode` in `init` and `save()`.
 - **No Race–Medal link:** `Medal` stores its `RaceEvent` as a value type, not a foreign key to `Race`. Medals survive race deletion intentionally — do not add `raceId` or cascade-delete medals.
 - **Firestore cascade:** Firestore does not cascade-delete subcollections. `deleteRace()` manually fetches and deletes all editions before deleting the race document; any new deletion path must do the same.
+- **Account deletion runs on the server:** the `deleteAccount` Cloud Function (`functions/src/index.ts`) deletes `users/{uid}` with every subcollection, then Storage `users/{uid}/`, then the Auth account. Data a user owns that lives anywhere else must be added to it, with a test in `functions/test/`, or a deleted account leaves it behind. Races the user created stay on purpose.
 
 ## Don'ts
 - No force unwrap (`!`)
@@ -153,6 +154,8 @@ Key value types (not persisted directly): `RaceEvent`, `RaceResult`, `RaceDistan
 - **Lint:** SwiftLint runs automatically as an Xcode build phase; swift-format runs via pre-commit hook
 - **Rules tests:** `cd rules-tests && npm install && npm test` — runs `firestore.rules` and `storage.rules` in the Firebase emulators (needs JDK 21+)
 - **Deploy rules:** `cd rules-tests && npm run deploy` (after a one-time `npx firebase login`). The repo is the rules' source of truth: change them here, never in the console
+- **Function tests:** `cd functions && npm install && npm test` — builds the `deleteAccount` Cloud Function and runs it against the Auth, Firestore and Storage emulators (needs JDK 21+)
+- **Deploy function:** `cd functions && npm run deploy`. As with the rules, the repo is its source of truth
 
 ---
 
