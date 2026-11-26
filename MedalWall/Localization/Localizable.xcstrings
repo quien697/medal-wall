@@ -124,6 +124,26 @@
         }
       }
     },
+    "Account" : {
+      "localizations" : {
+        "zh-TW" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "帳號"
+          }
+        }
+      }
+    },
+    "Account Delete Failed" : {
+      "localizations" : {
+        "zh-TW" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "帳號刪除失敗"
+          }
+        }
+      }
+    },
     "Achievements" : {
       "localizations" : {
         "zh-TW" : {
@@ -498,6 +518,26 @@
         }
       }
     },
+    "Delete account" : {
+      "localizations" : {
+        "zh-TW" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刪除帳號"
+          }
+        }
+      }
+    },
+    "Delete account?" : {
+      "localizations" : {
+        "zh-TW" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刪除帳號？"
+          }
+        }
+      }
+    },
     "Delete Edition" : {
       "localizations" : {
         "zh-TW" : {
@@ -534,6 +574,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "刪除後，所有屆次也會一併刪除。你已新增的獎牌會保留。"
+          }
+        }
+      }
+    },
+    "Deleting your account…" : {
+      "localizations" : {
+        "zh-TW" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在刪除你的帳號…"
           }
         }
       }
@@ -1016,6 +1066,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "儲存賽事後才會刪除。"
+          }
+        }
+      }
+    },
+    "Keep Medal Wall open until this finishes." : {
+      "localizations" : {
+        "zh-TW" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完成前請保持 Medal Wall 開啟。"
           }
         }
       }
@@ -1625,6 +1685,16 @@
         }
       }
     },
+    "Please tap Delete account to finish." : {
+      "localizations" : {
+        "zh-TW" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請點選「刪除帳號」以完成。"
+          }
+        }
+      }
+    },
     "Please try again later." : {
       "localizations" : {
         "zh-TW" : {
@@ -2088,6 +2158,16 @@
         }
       }
     },
+    "To finish, confirm with Apple." : {
+      "localizations" : {
+        "zh-TW" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最後，請透過 Apple 確認。"
+          }
+        }
+      }
+    },
     "Total" : {
       "localizations" : {
         "zh-TW" : {
@@ -2184,6 +2264,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "我們無法刪除此賽事。"
+          }
+        }
+      }
+    },
+    "We couldn't finish deleting your account. Some of your data may already be deleted." : {
+      "localizations" : {
+        "zh-TW" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我們無法完成刪除你的帳號。你的部分資料可能已被刪除。"
           }
         }
       }
@@ -2394,6 +2484,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "我的收藏"
+          }
+        }
+      }
+    },
+    "Your medals, photos and profile will be permanently deleted. Races you added stay for other runners." : {
+      "localizations" : {
+        "zh-TW" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的獎牌、照片與個人資料將永久刪除。你新增的賽事會保留給其他跑者。"
           }
         }
       }

@@ -8,6 +8,8 @@
 import SwiftUI
 
 struct ContentView: View {
+  @Environment(UserManager.self) private var userManager
+
   var body: some View {
     TabView {
       Tab("You", systemImage: "person.crop.circle") {
@@ -26,6 +28,11 @@ struct ContentView: View {
         SearchView()
       }  // Tab
     }  // TabView
+    .overlay {
+      if userManager.isDeletingAccount {
+        DeletingAccountOverlay()
+      }
+    }
   }
 }
 

@@ -17,6 +17,8 @@ nonisolated enum DeletePrompt: Equatable {
   case medal(name: String)
   case race(name: String)
   case edition(year: Int)
+  /// The signed-in account, which asks for Apple's sheet when it has Apple sign-in.
+  case account(hasAppleSignIn: Bool)
 
   /// Names what is about to be deleted.
   var title: String {
@@ -25,6 +27,8 @@ nonisolated enum DeletePrompt: Equatable {
       .appLocalized("Delete \(name)?")
     case .edition(let year):
       .appLocalized("Delete \(String(year)) edition?")
+    case .account:
+      .appLocalized("Delete account?")
     }
   }
 
@@ -34,6 +38,8 @@ nonisolated enum DeletePrompt: Equatable {
   /// than itself: `deleteRace` removes every edition first, while medals survive on purpose —
   /// they hold no reference back to the race. An edition is only staged for deletion in the
   /// race editor, so it says the delete waits for the race save, which Cancel still undoes.
+  /// An account says what goes and what stays, and, with Apple sign-in, that Apple's sheet
+  /// follows, each as its own paragraph.
   var message: String {
     switch self {
     case .race:
@@ -42,6 +48,19 @@ nonisolated enum DeletePrompt: Equatable {
       .appLocalized("This can't be undone.")
     case .edition:
       .appLocalized("It's deleted when you save the race.")
+    case .account(let hasAppleSignIn):
+      [
+        .appLocalized(
+          """
+          Your medals, photos and profile will be permanently deleted. Races you added stay for \
+          other runners.
+          """
+        ),
+        hasAppleSignIn ? .appLocalized("To finish, confirm with Apple.") : nil,
+        .appLocalized("This can't be undone.")
+      ]
+      .compactMap { $0 }
+      .joined(separator: "\n\n")
     }
   }
 }

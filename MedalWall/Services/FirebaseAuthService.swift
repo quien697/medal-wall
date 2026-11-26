@@ -23,8 +23,10 @@ protocol AuthService {
   func observeAuthState(
     _ onChange: @escaping @MainActor ((uid: String, email: String?)?) async -> Void)
 
-  /// Signs out if the server no longer accepts the signed-in account.
-  func validateSession() async
+  /// Signs out if the server no longer accepts the signed-in account, and returns whether
+  /// anyone is still signed in.
+  @discardableResult
+  func validateSession() async -> Bool
 
   /// Ends the session on this device.
   func signOut() throws
@@ -40,6 +42,13 @@ protocol AuthService {
 
   /// Emails a sign-in link to `email` that opens back into the app.
   func sendSignInLink(to email: String) async throws
+
+  /// Whether the signed-in account can sign in with Apple, whichever method this session used.
+  func hasAppleSignIn() -> Bool
+
+  /// Revokes the app's Apple tokens for the signed-in account, with an authorization code from
+  /// Apple's sheet.
+  func revokeAppleToken(authorizationCode: String) async throws
 }
 
 final class FirebaseAuthService: AuthService {
@@ -65,8 +74,10 @@ final class FirebaseAuthService: AuthService {
 
   /// Reloads the current user from Firebase to verify the account can still be used.
   /// Signs out locally if the account was deleted or disabled — e.g. in the Firebase console.
-  func validateSession() async {
-    guard let user = Auth.auth().currentUser else { return }
+  /// Returns whether anyone is still signed in; being offline keeps the session.
+  @discardableResult
+  func validateSession() async -> Bool {
+    guard let user = Auth.auth().currentUser else { return false }
 
     do {
       try await user.reload()
@@ -75,6 +86,7 @@ final class FirebaseAuthService: AuthService {
         try? signOut()
       }
     }
+    return Auth.auth().currentUser != nil
   }
 
   /// Whether a failed reload means the account can no longer be used on this device.
@@ -110,6 +122,19 @@ final class FirebaseAuthService: AuthService {
   }
 
   // MARK: - Functions -> Sign in Apple
+  /// Whether the signed-in account's sign-in methods include Apple.
+  func hasAppleSignIn() -> Bool {
+    Auth.auth().currentUser?.providerData.contains {
+      $0.providerID == AuthProviderID.apple.rawValue
+    } ?? false
+  }
+
+  /// Revokes the app's Apple tokens for the signed-in account, as Apple requires when the
+  /// account is deleted.
+  func revokeAppleToken(authorizationCode: String) async throws {
+    try await Auth.auth().revokeToken(withAuthorizationCode: authorizationCode)
+  }
+
   /// What Apple's sheet returns: the identity token and nonce Firebase signs in with, the name
   /// Apple shares on the first sign-in only, and the code Firebase revokes the app's Apple token
   /// with.

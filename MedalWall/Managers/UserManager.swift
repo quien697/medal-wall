@@ -14,6 +14,7 @@ final class UserManager {
   private let authService: any AuthService
   private let networkMonitor: any NetworkMonitor
   private let storageService: any PhotoStorage
+  private let accountDeletionService: any AccountDeletionService
   private let defaults: UserDefaults
   private var currentUserEmail: String?
   /// Why the profile could not load; nil while it is loading or once it has.
@@ -26,6 +27,10 @@ final class UserManager {
   private(set) var currentUserID: String?
   private(set) var currentUser: User?
   private(set) var isLoadingAuth = true
+  /// Whether the account is being deleted, so the deleting screen covers the app. It stays
+  /// true until the sign-out that follows reaches the manager, so the login screen takes over
+  /// from it directly.
+  private(set) var isDeletingAccount = false
   /// A sign-in that failed outside the login screen's own buttons — an email sign-in link
   /// opened from Mail. The login screen shows it and resets it to nil.
   var signInError: AppError?
@@ -64,6 +69,7 @@ final class UserManager {
     authService: (any AuthService)? = nil,
     networkMonitor: (any NetworkMonitor)? = nil,
     storageService: (any PhotoStorage)? = nil,
+    accountDeletionService: (any AccountDeletionService)? = nil,
     defaults: UserDefaults = .standard
   ) {
     self.defaults = defaults
@@ -71,6 +77,7 @@ final class UserManager {
     self.authService = authService ?? FirebaseAuthService()
     self.networkMonitor = networkMonitor ?? NWPathNetworkMonitor()
     self.storageService = storageService ?? StorageService()
+    self.accountDeletionService = accountDeletionService ?? FirebaseAccountDeletionService()
     self.authService.observeAuthState { [weak self] account in
       await self?.authStateDidChange(account)
     }
@@ -105,6 +112,33 @@ final class UserManager {
   /// Signs the current user out of Firebase.
   func signOut() throws {
     try authService.signOut()
+  }
+
+  /// Deletes the signed-in account on the server, then signs out. With Apple's authorization
+  /// code, the app's Apple token is revoked first, while the account still exists. Fails at once
+  /// when offline. Any other failure leaves the user signed in and throws
+  /// `accountDeleteFailed`, unless the session check after it finds the account already gone,
+  /// as when the server deleted it but its reply was lost; that signs out and reports nothing.
+  func deleteAccount(appleAuthorizationCode: String?) async throws {
+    guard await networkMonitor.isConnected() else { throw AppError.noInternetConnection }
+
+    isDeletingAccount = true
+    if let appleAuthorizationCode {
+      do {
+        try await authService.revokeAppleToken(authorizationCode: appleAuthorizationCode)
+      } catch {
+        isDeletingAccount = false
+        throw AppError.accountDeleteFailed
+      }
+    }
+    do {
+      try await accountDeletionService.deleteAccount()
+      try authService.signOut()
+    } catch {
+      guard await authService.validateSession() else { return }
+      isDeletingAccount = false
+      throw AppError.accountDeleteFailed
+    }
   }
 
   /// Persists an updated profile to Firestore, uploading a new photo's checked JPEG to Storage
@@ -162,6 +196,7 @@ final class UserManager {
       signInError = nil
       defaults.removeObject(forKey: FirebaseAuthService.pendingEmailSignInKey)
     }
+    isDeletingAccount = false
     currentUserID = account?.uid
     currentUserEmail = account?.email
     currentUser = nil
