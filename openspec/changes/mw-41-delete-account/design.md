@@ -90,6 +90,12 @@ A failure at 3 clears `isDeletingAccount`, leaves the user signed in and throws
 function deleted the account but its reply was lost, the check signs out and nothing is
 thrown.
 
+Nothing may bring the deleted profile back, because `loadProfile()` creates `users/{uid}` when
+it finds none. While `isDeletingAccount` is set, `UserManager` does not reload the profile, so
+a connection change or a return to the app mid-deletion can't find the document gone and
+create it again. On any device, a missing profile is created only once the session check finds
+the account still exists, so a device still signed in to a deleted account signs out instead.
+
 `SettingsViewModel.deleteAccount(userManager:)` calls it and holds what it throws in `error`,
 so every error shows over Settings, since the deletion always starts there and the user is
 back there when it fails.
@@ -135,6 +141,9 @@ finish." It covers a failed function call.
 - [Apple and Google sign-in are not revoked] → Medal Wall stays listed under the person's Apple
   ID and Google account until they remove it there, and signing up again with Apple gets no
   name from Apple, which shares it only on the first sign-in. MW-44 revokes both.
+- [Another device already open on the account adds a medal or photo after the deletion] → its
+  sign-in token stays valid for up to an hour and the rules still accept it, so that medal or
+  photo is left behind.
 - [The first call after a quiet spell starts the function cold] → it takes a few seconds; the
   Deleting overlay covers the wait.
 - [Races keep a deleted uid as `createdBy`] → nobody can edit or delete them until the admin web

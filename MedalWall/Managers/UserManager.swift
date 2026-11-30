@@ -204,9 +204,11 @@ final class UserManager {
     await loadProfile()
   }
 
-  /// Loads the signed-in user's profile, creating it on first sign-in. When it can't load,
-  /// no profile stands in for it: `currentUser` stays nil and `profileLoadError` says why.
-  /// A result that arrives after the account has changed is dropped.
+  /// Loads the signed-in user's profile, creating it on first sign-in once the session check
+  /// finds the account still exists, so a device still signed in to a deleted account can't
+  /// bring its profile back. When it can't load, no profile stands in for it: `currentUser`
+  /// stays nil and `profileLoadError` says why. A result that arrives after the account has
+  /// changed is dropped.
   private func loadProfile() async {
     guard let uid = currentUserID else { return }
     let email = currentUserEmail
@@ -219,6 +221,7 @@ final class UserManager {
         profile = fetched.user
         isFromCache = fetched.isFromCache
       } else {
+        guard await authService.validateSession() else { return }
         profile = User(uid: uid, email: email)
         try await repository.createUser(profile)
         isFromCache = false
@@ -241,9 +244,9 @@ final class UserManager {
   }
 
   /// Loads the profile again if the last attempt failed, or replaces the phone's copy with
-  /// the server's.
+  /// the server's. Never while the account is being deleted, which would create it again.
   private func reloadProfileIfNeeded() async {
-    guard isProfileUnavailable || isProfileFromCache else { return }
+    guard !isDeletingAccount, isProfileUnavailable || isProfileFromCache else { return }
 
     await loadProfile()
   }

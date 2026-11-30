@@ -46,6 +46,20 @@ struct UserManagerTests {
     #expect(await repository.createdUsers.map(\.uid) == [uid])
   }
 
+  @Test("a first sign-in to an account that no longer exists creates no profile")
+  func testSignInToDeletedAccountCreatesNoProfile() async {
+    let repository = StubUserRepository()
+    let authService = StubAuthService(validationEndsSession: true)
+    let manager = UserManager(
+      repository: repository, authService: authService, networkMonitor: StubNetworkMonitor(),
+      defaults: defaults)
+
+    await authService.report((uid: uid, email: email))
+
+    #expect(manager.currentUser == nil)
+    #expect(await repository.createdUsers.isEmpty)
+  }
+
   @Test("the app is loading before anyone is known to be signed in")
   func testLaunchIsLoading() {
     let manager = UserManager(

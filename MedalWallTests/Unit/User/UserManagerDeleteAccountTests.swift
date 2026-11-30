@@ -30,14 +30,19 @@ struct UserManagerDeleteAccountTests {
   private func makeSignedInManager(
     authService: StubAuthService,
     deletionService: StubAccountDeletionService,
-    networkMonitor: StubNetworkMonitor? = nil
+    networkMonitor: StubNetworkMonitor? = nil,
+    repository: StubUserRepository? = nil
   ) async -> UserManager {
     let manager = UserManager(
-      repository: StubUserRepository(user: User(uid: uid, email: email, firstName: "Mei")),
+      repository: repository ?? StubUserRepository(user: makeProfile()),
       authService: authService, networkMonitor: networkMonitor ?? StubNetworkMonitor(),
       accountDeletionService: deletionService, defaults: defaults)
     await authService.report((uid: uid, email: email))
     return manager
+  }
+
+  private func makeProfile() -> User {
+    User(uid: uid, email: email, firstName: "Mei")
   }
 
   // MARK: - Offline
@@ -72,6 +77,45 @@ struct UserManagerDeleteAccountTests {
     try await manager.deleteAccount()
 
     #expect(isDeletingWhileDeleting)
+  }
+
+  // MARK: - Profile during deletion
+  @Test("a connection change while the account is deleted doesn't bring the profile back")
+  func testReconnectDuringDeletionCreatesNoProfile() async throws {
+    let authService = StubAuthService()
+    let deletionService = StubAccountDeletionService()
+    let networkMonitor = StubNetworkMonitor()
+    let repository = StubUserRepository(user: makeProfile(), fetchesFromCache: true)
+    let manager = await makeSignedInManager(
+      authService: authService, deletionService: deletionService, networkMonitor: networkMonitor,
+      repository: repository)
+    deletionService.whileDeleting = {
+      await repository.removeUser()
+      await repository.setFetchesFromCache(false)
+      await networkMonitor.report(isConnected: true)
+    }
+
+    try await manager.deleteAccount()
+
+    #expect(await repository.createdUsers.isEmpty)
+  }
+
+  @Test("coming back to the app while the account is deleted doesn't bring the profile back")
+  func testForegroundDuringDeletionCreatesNoProfile() async throws {
+    let authService = StubAuthService()
+    let deletionService = StubAccountDeletionService()
+    let repository = StubUserRepository(user: makeProfile(), fetchesFromCache: true)
+    let manager = await makeSignedInManager(
+      authService: authService, deletionService: deletionService, repository: repository)
+    deletionService.whileDeleting = {
+      await repository.removeUser()
+      await repository.setFetchesFromCache(false)
+      await manager.validateSession()
+    }
+
+    try await manager.deleteAccount()
+
+    #expect(await repository.createdUsers.isEmpty)
   }
 
   // MARK: - Done

@@ -55,6 +55,10 @@
       `accountDeleteFailed`, clears `isDeletingAccount` and leaves the user signed in; a failed
       call after which the session check finds the account gone signs out and throws nothing.
       Then implement it
+- [x] 5.2 Test that a connection change or a return to the app while the account is being
+      deleted creates no profile, and that a first sign-in to an account that no longer exists
+      creates none. Then skip profile reloads while `isDeletingAccount`, and check the session
+      before creating a missing profile
 
 ## 6. Settings and deleting UI
 
@@ -80,7 +84,7 @@
 
 - [x] 8.1 Build, then run the full app test suite, the functions suite and the rules suite
 - [x] 8.2 With the user's go-ahead, deploy the function (`cd functions && npm run deploy`)
-- [ ] 8.3 By hand, delete a test account signed in each way (Apple, Google, email link) and one
+- [x] 8.3 By hand, delete a test account signed in each way (Apple, Google, email link) and one
       with several methods linked, and check that Firestore, Storage and Firebase Auth are empty
       for it, that races it created still show, and that signing in again creates an empty
       account. Also check cancelling the alert, and offline

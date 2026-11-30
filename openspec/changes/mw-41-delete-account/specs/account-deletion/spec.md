@@ -30,7 +30,8 @@ when there is nothing left for it to delete. Races, editions and their photos SH
 `createdBy` keeping the deleted account's uid. From the moment the deletion starts, after the
 confirmation, the app SHALL show a full-screen "Deleting your account…" screen that blocks the
 app, until the login screen appears or the deletion fails. When the function succeeds, the app
-SHALL sign out and the login screen SHALL appear.
+SHALL sign out and the login screen SHALL appear. While the deletion runs, the app SHALL NOT
+load the profile, and it SHALL create a missing profile only for an account that still exists.
 
 #### Scenario: Deletion completes
 - **WHEN** the function succeeds
@@ -57,6 +58,14 @@ SHALL sign out and the login screen SHALL appear.
 #### Scenario: Signing in again after deletion
 - **WHEN** a user completes the deletion and later signs in again with any method
 - **THEN** the sign-in creates a new, empty account
+
+#### Scenario: A profile reload during deletion
+- **WHEN** the connection comes back or the user returns to the app while the function runs
+- **THEN** the app doesn't load the profile, and the deleted profile isn't created again
+
+#### Scenario: Another device is still signed in
+- **WHEN** a device still signed in to the deleted account opens the app
+- **THEN** it signs out without creating a profile for the account
 
 #### Scenario: Deletion is running
 - **WHEN** the function is running
