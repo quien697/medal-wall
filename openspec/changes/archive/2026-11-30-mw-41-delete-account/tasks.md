@@ -88,12 +88,12 @@
 ## 8. Verify and release prep
 
 - [x] 8.1 Build, then run the full app test suite, the functions suite and the rules suite
-- [ ] 8.2 With the user's go-ahead, deploy the rules (`cd rules-tests && npm run deploy`), then
+- [x] 8.2 With the user's go-ahead, deploy the rules (`cd rules-tests && npm run deploy`), then
       the function (`cd functions && npm run deploy`)
 - [x] 8.3 By hand, delete a test account signed in each way (Apple, Google, email link) and one
       with several methods linked, and check that Firestore, Storage and Firebase Auth are empty
       for it, that races it created still show, and that signing in again creates an empty
       account. Also check cancelling the alert, and offline
 - [x] 8.4 Run `design-system-sync` (the change adds UI built from existing tokens)
-- [ ] 8.5 Ask the user before archiving; update the `settings` spec's Purpose to include the
+- [x] 8.5 Ask the user before archiving; update the `settings` spec's Purpose to include the
       Account section when archiving
