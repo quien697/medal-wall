@@ -15,7 +15,6 @@ struct UserManagerDeleteAccountTests {
 
   private let uid = "uid-new"
   private let email = "runner@example.com"
-  private let appleCode = "apple-authorization-code"
   /// A private defaults suite per test, so a simulated sign-in never clears the email a real
   /// sign-in link was sent to in the app's own defaults.
   private let defaults: UserDefaults
@@ -52,53 +51,7 @@ struct UserManagerDeleteAccountTests {
       authService: authService, deletionService: deletionService, networkMonitor: networkMonitor)
 
     await #expect(throws: AppError.noInternetConnection) {
-      try await manager.deleteAccount(appleAuthorizationCode: appleCode)
-    }
-
-    #expect(authService.revokedAuthorizationCodes.isEmpty)
-    #expect(deletionService.deleteCount == 0)
-    #expect(authService.signOutCount == 0)
-    #expect(!manager.isDeletingAccount)
-  }
-
-  // MARK: - Apple
-  @Test("with Apple's code, the Apple token is revoked before the account is deleted")
-  func testAppleTokenRevokedFirst() async throws {
-    let authService = StubAuthService()
-    let deletionService = StubAccountDeletionService()
-    var revokedWhenDeleting: [String] = []
-    deletionService.whileDeleting = { revokedWhenDeleting = authService.revokedAuthorizationCodes }
-    let manager = await makeSignedInManager(
-      authService: authService, deletionService: deletionService)
-
-    try await manager.deleteAccount(appleAuthorizationCode: appleCode)
-
-    #expect(revokedWhenDeleting == [appleCode])
-    #expect(deletionService.deleteCount == 1)
-  }
-
-  @Test("without Apple's code, nothing is revoked and the account is deleted")
-  func testNoCodeSkipsRevoke() async throws {
-    let authService = StubAuthService()
-    let deletionService = StubAccountDeletionService()
-    let manager = await makeSignedInManager(
-      authService: authService, deletionService: deletionService)
-
-    try await manager.deleteAccount(appleAuthorizationCode: nil)
-
-    #expect(authService.revokedAuthorizationCodes.isEmpty)
-    #expect(deletionService.deleteCount == 1)
-  }
-
-  @Test("a failed revoke deletes nothing and says the deletion failed")
-  func testFailedRevokeDeletesNothing() async {
-    let authService = StubAuthService(revokeOutcome: .failure(.unknown))
-    let deletionService = StubAccountDeletionService()
-    let manager = await makeSignedInManager(
-      authService: authService, deletionService: deletionService)
-
-    await #expect(throws: AppError.accountDeleteFailed) {
-      try await manager.deleteAccount(appleAuthorizationCode: appleCode)
+      try await manager.deleteAccount()
     }
 
     #expect(deletionService.deleteCount == 0)
@@ -107,20 +60,6 @@ struct UserManagerDeleteAccountTests {
   }
 
   // MARK: - Deleting screen
-  @Test("the deleting screen covers the app while Apple sign-in is revoked")
-  func testDeletingScreenDuringRevoke() async throws {
-    let authService = StubAuthService()
-    let deletionService = StubAccountDeletionService()
-    let manager = await makeSignedInManager(
-      authService: authService, deletionService: deletionService)
-    var isDeletingWhileRevoking = false
-    authService.whileRevoking = { isDeletingWhileRevoking = manager.isDeletingAccount }
-
-    try await manager.deleteAccount(appleAuthorizationCode: appleCode)
-
-    #expect(isDeletingWhileRevoking)
-  }
-
   @Test("the deleting screen covers the app while the account is deleted")
   func testDeletingScreenDuringDeletion() async throws {
     let authService = StubAuthService()
@@ -130,7 +69,7 @@ struct UserManagerDeleteAccountTests {
     var isDeletingWhileDeleting = false
     deletionService.whileDeleting = { isDeletingWhileDeleting = manager.isDeletingAccount }
 
-    try await manager.deleteAccount(appleAuthorizationCode: nil)
+    try await manager.deleteAccount()
 
     #expect(isDeletingWhileDeleting)
   }
@@ -143,7 +82,7 @@ struct UserManagerDeleteAccountTests {
     let manager = await makeSignedInManager(
       authService: authService, deletionService: deletionService)
 
-    try await manager.deleteAccount(appleAuthorizationCode: nil)
+    try await manager.deleteAccount()
 
     #expect(authService.signOutCount == 1)
     #expect(manager.isDeletingAccount)
@@ -161,7 +100,7 @@ struct UserManagerDeleteAccountTests {
       authService: authService, deletionService: deletionService)
 
     await #expect(throws: AppError.accountDeleteFailed) {
-      try await manager.deleteAccount(appleAuthorizationCode: nil)
+      try await manager.deleteAccount()
     }
 
     #expect(authService.signOutCount == 0)
@@ -176,7 +115,7 @@ struct UserManagerDeleteAccountTests {
     let manager = await makeSignedInManager(
       authService: authService, deletionService: deletionService)
 
-    try await manager.deleteAccount(appleAuthorizationCode: nil)
+    try await manager.deleteAccount()
 
     #expect(manager.isDeletingAccount)
   }

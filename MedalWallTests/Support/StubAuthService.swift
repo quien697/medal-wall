@@ -24,14 +24,8 @@ final class StubAuthService: AuthService {
   private let emailLinkOutcome: Result<Void, AppError>
   /// What sending a sign-in link does: succeed, or throw the error.
   private let sendLinkOutcome: Result<Void, AppError>
-  /// Whether the account has Apple sign-in.
-  private let hasAppleSignInResult: Bool
-  /// What revoking the Apple token does: succeed, or throw the error.
-  private let revokeOutcome: Result<Void, AppError>
   /// Whether checking the session finds the account gone, as after a server-side deletion.
   private let validationEndsSession: Bool
-  /// Runs while the Apple token is being revoked, as if the test looked at the app meanwhile.
-  var whileRevoking: (@MainActor () async -> Void)?
   /// Runs while a sign-in link is being sent, as if the user acted mid-send.
   var whileSendingLink: (@MainActor () async -> Void)?
   /// Runs while an email-link sign-in is in flight, as if something else happened meanwhile.
@@ -41,22 +35,17 @@ final class StubAuthService: AuthService {
   private(set) var emailLinkSignInEmails: [String] = []
   private(set) var sentLinkEmails: [String] = []
   private(set) var signOutCount = 0
-  private(set) var revokedAuthorizationCodes: [String] = []
 
   // MARK: - Init
   init(
     treatsURLsAsSignInLinks: Bool = false,
     emailLinkOutcome: Result<Void, AppError> = .success(()),
     sendLinkOutcome: Result<Void, AppError> = .success(()),
-    hasAppleSignIn: Bool = false,
-    revokeOutcome: Result<Void, AppError> = .success(()),
     validationEndsSession: Bool = false
   ) {
     self.treatsURLsAsSignInLinks = treatsURLsAsSignInLinks
     self.emailLinkOutcome = emailLinkOutcome
     self.sendLinkOutcome = sendLinkOutcome
-    self.hasAppleSignInResult = hasAppleSignIn
-    self.revokeOutcome = revokeOutcome
     self.validationEndsSession = validationEndsSession
   }
 
@@ -96,13 +85,6 @@ final class StubAuthService: AuthService {
     try sendLinkOutcome.get()
   }
 
-  func hasAppleSignIn() -> Bool { hasAppleSignInResult }
-
-  func revokeAppleToken(authorizationCode: String) async throws {
-    await recordRevoke(authorizationCode)
-    try revokeOutcome.get()
-  }
-
   // MARK: - Recording
   /// Records an email-link sign-in on the main actor: the async requirement's witness runs
   /// nonisolated, so it cannot append to the stub's state directly.
@@ -113,13 +95,6 @@ final class StubAuthService: AuthService {
   /// Records a sent link on the main actor, for the same reason as `recordEmailLinkSignIn`.
   private func recordSentLink(_ email: String) {
     sentLinkEmails.append(email)
-  }
-
-  /// Records a revoke and runs `whileRevoking` on the main actor, for the same reason as
-  /// `recordEmailLinkSignIn`.
-  private func recordRevoke(_ authorizationCode: String) async {
-    revokedAuthorizationCodes.append(authorizationCode)
-    await whileRevoking?()
   }
 
   /// Runs `whileSendingLink` on the main actor, for the same reason as `recordEmailLinkSignIn`.

@@ -29,14 +29,12 @@
 ## 2. Auth service
 
 - [x] 2.1 Move the Apple sheet, nonce and SHA-256 out of `LoginViewModel` into
-      `FirebaseAuthService.requestAppleCredential(presenting:)`, returning the identity token,
-      raw nonce, full name and authorization code, and throwing `CancellationError` when the
-      sheet is closed; `LoginViewModel` calls it with the name and email scopes. No behaviour
+      `FirebaseAuthService.requestAppleCredential(presenting:)`, which requests the name and
+      email scopes, returns the identity token, raw nonce and full name, and throws
+      `CancellationError` when the sheet is closed; `LoginViewModel` calls it. No behaviour
       change: the existing `LoginViewModelTests` stay green, and Apple sign-in is checked by hand
-- [x] 2.2 Add `AuthService.hasAppleSignIn()` (the account's sign-in methods include
-      `apple.com`) and `revokeAppleToken(authorizationCode:)`, and make `validateSession()`
-      return whether anyone is still signed in; implement them in `FirebaseAuthService` and
-      make them scriptable and recorded in `StubAuthService`
+- [x] 2.2 Make `validateSession()` return whether anyone is still signed in, in
+      `FirebaseAuthService` and `StubAuthService`
 
 ## 3. Calling the function
 
@@ -51,23 +49,19 @@
 
 ## 5. UserManager
 
-- [x] 5.1 Test `deleteAccount(appleAuthorizationCode:)`: offline throws `noInternetConnection`
-      and calls nothing; with a code it revokes the Apple token first, without one it skips
-      revoking; it sets `isDeletingAccount` before revoking and while the function runs, then
-      signs out, keeping `isDeletingAccount` until the sign-out arrives; a failed
-      revoke throws `accountDeleteFailed` and the function is not called; a failed call throws
+- [x] 5.1 Test `deleteAccount()`: offline throws `noInternetConnection` and calls nothing; it
+      sets `isDeletingAccount` while the function runs, then signs out, keeping
+      `isDeletingAccount` until the sign-out arrives; a failed call throws
       `accountDeleteFailed`, clears `isDeletingAccount` and leaves the user signed in; a failed
       call after which the session check finds the account gone signs out and throws nothing.
       Then implement it
 
 ## 6. Settings and deleting UI
 
-- [x] 6.1 Test `SettingsViewModel`: the confirmation message with and without the Apple line;
-      offline shows `noInternetConnection` and opens no sheet; an account with Apple sign-in
-      gets Apple's sheet and its code is passed to `UserManager`, closing the sheet does
-      nothing, and a failing sheet shows `accountDeleteFailed`; an account without Apple
-      sign-in gets no sheet; an error thrown by `UserManager` shows. Then implement it, with
-      Apple's sheet presented through `FirebaseAuthService` and no scopes
+- [x] 6.1 Test `DeletePrompt.account`'s title and two-paragraph message, and
+      `SettingsViewModel`: it runs `UserManager`'s deletion, and an error thrown by it shows
+      (offline `noInternetConnection`, a failed deletion `accountDeleteFailed`). Then implement
+      them
 - [x] 6.2 Add `AccountSection` (header "Account", Delete account in `Color.Status.error`) to
       `SettingsView` after Preferences, with the confirmation alert and the error bridge;
       previews
@@ -85,15 +79,11 @@
 ## 8. Verify and release prep
 
 - [x] 8.1 Build, then run the full app test suite, the functions suite and the rules suite
-- [ ] 8.2 Ask the user to check the Firebase console's Apple provider settings (Services ID,
-      Team ID, Key ID, private key)
-- [ ] 8.3 With the user's go-ahead, deploy the function (`cd functions && npm run deploy`)
-- [ ] 8.4 By hand, delete a test account signed in each way (Apple, Google, email link) and
-      check that Firestore, Storage and Firebase Auth are empty for it, that races it created
-      still show, and that signing in again creates an empty account. For Apple, also check
-      that the Apple ID no longer lists MedalWall, including on a session signed in long ago
-      (see design.md's Open Questions). Also check an account with Apple and Google signed in
-      with Google, cancelling the alert, closing Apple's sheet, and offline
-- [x] 8.5 Run `design-system-sync` (the change adds UI built from existing tokens)
-- [ ] 8.6 Ask the user before archiving; update the `settings` spec's Purpose to include the
+- [x] 8.2 With the user's go-ahead, deploy the function (`cd functions && npm run deploy`)
+- [ ] 8.3 By hand, delete a test account signed in each way (Apple, Google, email link) and one
+      with several methods linked, and check that Firestore, Storage and Firebase Auth are empty
+      for it, that races it created still show, and that signing in again creates an empty
+      account. Also check cancelling the alert, and offline
+- [x] 8.4 Run `design-system-sync` (the change adds UI built from existing tokens)
+- [ ] 8.5 Ask the user before archiving; update the `settings` spec's Purpose to include the
       Account section when archiving

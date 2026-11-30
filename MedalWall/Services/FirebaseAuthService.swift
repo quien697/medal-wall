@@ -42,13 +42,6 @@ protocol AuthService {
 
   /// Emails a sign-in link to `email` that opens back into the app.
   func sendSignInLink(to email: String) async throws
-
-  /// Whether the signed-in account can sign in with Apple, whichever method this session used.
-  func hasAppleSignIn() -> Bool
-
-  /// Revokes the app's Apple tokens for the signed-in account, with an authorization code from
-  /// Apple's sheet.
-  func revokeAppleToken(authorizationCode: String) async throws
 }
 
 final class FirebaseAuthService: AuthService {
@@ -122,43 +115,27 @@ final class FirebaseAuthService: AuthService {
   }
 
   // MARK: - Functions -> Sign in Apple
-  /// Whether the signed-in account's sign-in methods include Apple.
-  func hasAppleSignIn() -> Bool {
-    Auth.auth().currentUser?.providerData.contains {
-      $0.providerID == AuthProviderID.apple.rawValue
-    } ?? false
-  }
-
-  /// Revokes the app's Apple tokens for the signed-in account, as Apple requires when the
-  /// account is deleted.
-  func revokeAppleToken(authorizationCode: String) async throws {
-    try await Auth.auth().revokeToken(withAuthorizationCode: authorizationCode)
-  }
-
-  /// What Apple's sheet returns: the identity token and nonce Firebase signs in with, the name
-  /// Apple shares on the first sign-in only, and the code Firebase revokes the app's Apple token
-  /// with.
+  /// What Apple's sheet returns: the identity token and nonce Firebase signs in with, and the
+  /// name Apple shares on the first sign-in only.
   struct AppleCredential {
     let idToken: String
     let rawNonce: String
     let fullName: PersonNameComponents?
-    let authorizationCode: String?
   }
 
-  /// Presents Apple's sign-in sheet over `anchor`, asking for `scopes`, and returns what it gives
-  /// back.
+  /// Presents Apple's sign-in sheet over `anchor`, asking for the name and email, and returns
+  /// what it gives back.
   ///
   /// Throws `CancellationError` when the user closes the sheet, as `requestGoogleTokens` does.
   /// `@MainActor` spelled out: the app target already defaults to it, but this file is also
   /// compiled into the test module, which doesn't, and Apple's sheet is UIKit.
   @MainActor
   func requestAppleCredential(
-    presenting anchor: ASPresentationAnchor,
-    scopes: [ASAuthorization.Scope]
+    presenting anchor: ASPresentationAnchor
   ) async throws -> AppleCredential {
     let nonce = try Self.randomNonceString()
     let request = ASAuthorizationAppleIDProvider().createRequest()
-    request.requestedScopes = scopes
+    request.requestedScopes = [.fullName, .email]
     request.nonce = Self.sha256(nonce)
 
     let delegate = AppleSignInDelegate(anchor: anchor)
@@ -188,10 +165,7 @@ final class FirebaseAuthService: AuthService {
     return AppleCredential(
       idToken: idToken,
       rawNonce: nonce,
-      fullName: appleIDCredential.fullName,
-      authorizationCode: appleIDCredential.authorizationCode.flatMap {
-        String(data: $0, encoding: .utf8)
-      }
+      fullName: appleIDCredential.fullName
     )
   }
 

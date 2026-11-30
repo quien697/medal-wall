@@ -214,7 +214,6 @@ struct StringCatalogTests {
         "Your medals, photos and profile will be permanently deleted. Races you added stay for "
           + "other runners."
       ] == "你的獎牌、照片與個人資料將永久刪除。你新增的賽事會保留給其他跑者。")
-    #expect(zhTWTable["To finish, confirm with Apple."] == "最後，請透過 Apple 確認。")
     #expect(zhTWTable["Deleting your account…"] == "正在刪除你的帳號…")
     #expect(
       zhTWTable["Keep Medal Wall open until this finishes."] == "完成前請保持 Medal Wall 開啟。")
@@ -262,6 +261,11 @@ struct StringCatalogTests {
     #expect(zhTWTable["Distance must be greater than zero, with at most 4 decimal places."] == nil)
     #expect(
       zhTWTable["Please enter a distance greater than 0, with up to 4 decimal places."] == nil)
+  }
+
+  @Test("The account deletion's retired Apple line is gone from the catalog")
+  func testRetiredAccountDeletionStringRemoved() {
+    #expect(zhTWTable["To finish, confirm with Apple."] == nil)
   }
 
   @Test("The Races list's retired search strings are gone from the catalog")

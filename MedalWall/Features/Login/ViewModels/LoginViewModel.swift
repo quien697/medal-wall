@@ -143,10 +143,7 @@ final class LoginViewModel {
     }
 
     do {
-      let credential = try await authService.requestAppleCredential(
-        presenting: keyWindow,
-        scopes: [.fullName, .email]
-      )
+      let credential = try await authService.requestAppleCredential(presenting: keyWindow)
 
       activeSignIn = .apple
       defer { activeSignIn = nil }

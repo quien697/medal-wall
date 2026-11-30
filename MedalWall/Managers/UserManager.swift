@@ -114,23 +114,14 @@ final class UserManager {
     try authService.signOut()
   }
 
-  /// Deletes the signed-in account on the server, then signs out. With Apple's authorization
-  /// code, the app's Apple token is revoked first, while the account still exists. Fails at once
-  /// when offline. Any other failure leaves the user signed in and throws
-  /// `accountDeleteFailed`, unless the session check after it finds the account already gone,
-  /// as when the server deleted it but its reply was lost; that signs out and reports nothing.
-  func deleteAccount(appleAuthorizationCode: String?) async throws {
+  /// Deletes the signed-in account on the server, then signs out. Fails at once when offline.
+  /// Any other failure leaves the user signed in and throws `accountDeleteFailed`, unless the
+  /// session check after it finds the account already gone, as when the server deleted it but
+  /// its reply was lost; that signs out and reports nothing.
+  func deleteAccount() async throws {
     guard await networkMonitor.isConnected() else { throw AppError.noInternetConnection }
 
     isDeletingAccount = true
-    if let appleAuthorizationCode {
-      do {
-        try await authService.revokeAppleToken(authorizationCode: appleAuthorizationCode)
-      } catch {
-        isDeletingAccount = false
-        throw AppError.accountDeleteFailed
-      }
-    }
     do {
       try await accountDeletionService.deleteAccount()
       try authService.signOut()

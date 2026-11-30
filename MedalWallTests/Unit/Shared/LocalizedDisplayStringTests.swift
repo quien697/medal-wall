@@ -288,18 +288,13 @@ struct LocalizedDisplayStringTests {
     #expect(translated("It's deleted when you save the race.") == "儲存賽事後才會刪除。")
   }
 
-  @Test("The account delete prompt says what goes and what stays, and names Apple only for Apple")
+  @Test("The account delete prompt says what goes and what stays")
   func testAccountDeletePrompt() {
     let whatGoes =
       "Your medals, photos and profile will be permanently deleted. Races you added stay for "
       + "other runners."
 
-    #expect(DeletePrompt.account(hasAppleSignIn: false).title == "Delete account?")
-    #expect(
-      DeletePrompt.account(hasAppleSignIn: false).message
-        == "\(whatGoes)\n\nThis can't be undone.")
-    #expect(
-      DeletePrompt.account(hasAppleSignIn: true).message
-        == "\(whatGoes)\n\nTo finish, confirm with Apple.\n\nThis can't be undone.")
+    #expect(DeletePrompt.account.title == "Delete account?")
+    #expect(DeletePrompt.account.message == "\(whatGoes)\n\nThis can't be undone.")
   }
 }

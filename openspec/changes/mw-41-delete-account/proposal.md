@@ -10,10 +10,7 @@ Settings only offers Sign out (Jira MW-41). The 2.0.0 release waits for this.
 - Settings gains an **Account** section with one row, **Delete account**, in red. Tapping it
   asks "Delete account?", saying what is deleted, that races the user added stay, and that it
   can't be undone.
-- When the account has Apple sign-in, the confirmation adds "To finish, confirm with Apple.",
-  and Delete opens Apple's sheet so the app can revoke its Apple sign-in, as Apple requires
-  when an account is deleted. Other accounts go straight to deleting.
-- The app then calls a new callable Cloud Function, `deleteAccount`, which deletes the user
+- Delete then calls a new callable Cloud Function, `deleteAccount`, which deletes the user
   document with its medals, every file in the user's Storage folder, and then the Firebase
   account. While it runs, "Deleting your account…" covers the app; when it finishes, the app
   signs out and the login screen appears.
@@ -28,7 +25,7 @@ Settings only offers Sign out (Jira MW-41). The 2.0.0 release waits for this.
 ### New Capabilities
 
 - `account-deletion`: deleting a signed-in user's account from Settings: the confirmation,
-  revoking Apple sign-in, what the server deletes and what stays, and failure and retry.
+  what the server deletes and what stays, and failure and retry.
 
 ### Modified Capabilities
 
@@ -40,15 +37,12 @@ Settings only offers Sign out (Jira MW-41). The 2.0.0 release waits for this.
   v2) holds the callable `deleteAccount`, in `asia-east1` beside the Firestore database, with
   tests against the Auth, Firestore and Storage emulators. `firebase.json` gains the functions
   source and the Auth emulator. The function must be deployed before 2.0.0 ships.
-- **Auth:** `AuthService` gains whether the account has Apple sign-in and Apple token
-  revocation. The Apple sign-in sheet moves from `LoginViewModel` into `FirebaseAuthService`,
-  beside Google's, so Login and Settings present the same one.
+- **Auth:** `validateSession()` returns whether anyone is still signed in. The Apple sign-in
+  sheet moves from `LoginViewModel` into `FirebaseAuthService`, beside Google's.
 - **Calling the function:** a new `AccountDeletionService` protocol, implemented by
   `FirebaseAccountDeletionService` through the FirebaseFunctions SDK, which the app already
   links but has not used.
 - **State:** `UserManager` runs the deletion and holds whether it is running.
 - **UI:** `SettingsView` gains the Account section and a new `SettingsViewModel`; the app's
   root shows a full-screen "Deleting your account…" screen while the function runs.
-- **Firebase console:** revoking the Apple token needs the Apple provider's Services ID, Team
-  ID, Key ID and private key.
 - No Firestore schema, security rule, design-token or package dependency changes.

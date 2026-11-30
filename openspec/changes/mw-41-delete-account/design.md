@@ -18,9 +18,9 @@ lives in `FirebaseAuthService.requestGoogleTokens`. Security rules give clients 
 The project has no Cloud Functions yet, though the app already links the FirebaseFunctions SDK.
 The Firestore database is in `asia-east1` and the project is on the Blaze plan.
 
-Apple requires an app that offers Sign in with Apple to revoke its Apple tokens when the
-account is deleted. Firebase does this with `revokeToken(withAuthorizationCode:)`, which needs
-an authorization code from a fresh pass through Apple's sheet.
+When an account is deleted, Apple recommends that the app revoke its Sign in with Apple tokens,
+and Google highly recommends disconnecting Google sign-in. Neither App Store Guideline 5.1.1(v)
+nor Google requires it; Google requires deleting the data the app obtained from it.
 
 ## Goals / Non-Goals
 
@@ -33,8 +33,10 @@ an authorization code from a fresh pass through Apple's sheet.
 
 **Non-Goals:**
 - A grace period or restore; deletion is immediate.
-- Asking the user to sign in again before deleting. Apple's sheet appears only to revoke Apple
-  sign-in.
+- Asking the user to sign in again before deleting.
+- Revoking the app's Apple sign-in or disconnecting Google sign-in. A later change (MW-44) does
+  both together, so an account with several sign-in methods is treated the same for each; the
+  deletion already removes the data each provider gave the app.
 - Deleting or reassigning the user's races and editions; the admin web handles those.
 - Linking or unlinking sign-in methods in Settings, or a "Signed in as" row.
 - Clearing the device's image cache or Firestore cache beyond what deleting the documents does.
@@ -64,44 +66,33 @@ stay as they are and clients still cannot delete a user document.
 against the Auth, Firestore and Storage emulators (`firebase emulators:exec`, project
 `demo-medal-wall`, as in `rules-tests/`), and `npm run deploy`.
 
-### Apple sign-in is revoked first, from the phone
-`AuthService.hasAppleSignIn()` reports whether the account's sign-in methods include
-`apple.com`, whichever method this session used. For such an account, `SettingsViewModel`
-presents Apple's sheet with `FirebaseAuthService.requestAppleCredential(presenting:)` and
-passes the authorization code to `UserManager.deleteAccount(appleAuthorizationCode:)`, which
-revokes the token with `AuthService.revokeAppleToken(authorizationCode:)` before calling the
-function. Firebase needs the user to still exist to revoke, so this comes first. Closing the
-sheet is not an error and changes nothing. A sheet that fails otherwise, or a failed
-revocation, deletes nothing and shows `AppError.accountDeleteFailed`.
-
 ### The Apple sheet moves into `FirebaseAuthService`
 `FirebaseAuthService.requestAppleCredential(presenting:)` presents Apple's sheet with a fresh
-nonce and returns the identity token, raw nonce, full name and authorization code, throwing
-`CancellationError` when the sheet is closed, exactly as `requestGoogleTokens(presenting:)`
-does. `LoginViewModel` and `SettingsViewModel` both call it, so the nonce and SHA-256 code
-exists once. Sign-in requests the name and email scopes; revocation requests none.
+nonce and the name and email scopes, and returns the identity token, raw nonce and full name,
+throwing `CancellationError` when the sheet is closed, exactly as
+`requestGoogleTokens(presenting:)` does. `LoginViewModel` calls it, so each provider's sheet,
+with its nonce and SHA-256 code, lives in the auth service.
 
 ### `UserManager` runs the deletion
-`deleteAccount(appleAuthorizationCode: String?) async throws`:
+`deleteAccount() async throws`:
 
 1. checks the connection (`NetworkMonitor.isConnected()`) and throws
    `AppError.noInternetConnection` when offline;
 2. sets `isDeletingAccount`, so the deleting screen covers the app from here on;
-3. revokes the Apple token, only when a code is passed;
-4. calls `AccountDeletionService.deleteAccount()`;
-5. signs out on this device, so the auth state reports nil and the login screen appears.
+3. calls `AccountDeletionService.deleteAccount()`;
+4. signs out on this device, so the auth state reports nil and the login screen appears.
    `isDeletingAccount` stays true until that sign-out reaches `UserManager`, so the login
    screen takes over from the deleting screen with no glimpse of Settings between them.
 
-A failure at 3 or 4 clears `isDeletingAccount`, leaves the user signed in and throws
+A failure at 3 clears `isDeletingAccount`, leaves the user signed in and throws
 `AppError.accountDeleteFailed`. After a failed call it first checks the session
 (`AuthService.validateSession()`, which returns whether anyone is still signed in): if the
 function deleted the account but its reply was lost, the check signs out and nothing is
 thrown.
 
-`SettingsViewModel` checks the connection too, before Apple's sheet opens, so an offline user
-never sees the sheet. Every error shows over Settings through `SettingsViewModel.error`, since
-the deletion always starts there and the user is back there when it fails.
+`SettingsViewModel.deleteAccount(userManager:)` calls it and holds what it throws in `error`,
+so every error shows over Settings, since the deletion always starts there and the user is
+back there when it fails.
 
 `AccountDeletionService` is a protocol with one method, `deleteAccount() async throws`.
 `FirebaseAccountDeletionService`, a stateless `final class`, calls
@@ -117,11 +108,10 @@ the tokens, so nothing new goes in `deviations.md`.
   (`.sectionTitleStyle()`), with one row: **Delete account**, a button whose label uses
   `Font.TypeScale.Field.label` in `Color.Status.error`.
 - **Confirmation:** the shared `Alert.deleteConfirmation`, built from a new
-  `DeletePrompt.account(hasAppleSignIn:)` case, so the wording lives with the other delete
-  prompts: titled "Delete account?", with Cancel and a destructive Delete. Its message is
-  "Your medals, photos and profile will be permanently deleted. Races you added stay for other
-  runners.", then, only for an account with Apple sign-in, "To finish, confirm with Apple.",
-  then "This can't be undone.", as separate paragraphs.
+  `DeletePrompt.account` case, so the wording lives with the other delete prompts: titled
+  "Delete account?", with Cancel and a destructive Delete. Its message is "Your medals, photos
+  and profile will be permanently deleted. Races you added stay for other runners." then "This
+  can't be undone.", as separate paragraphs, the same for every sign-in method.
 - **Deleting:** while `isDeletingAccount` is true, `ContentView` draws
   `DeletingAccountOverlay` over everything, tabs included, blocking touches and VoiceOver
   beneath it: the launch screen's progress bar, "Deleting your account…" and "Keep Medal Wall
@@ -134,18 +124,17 @@ the tokens, so nothing new goes in `deviations.md`.
 ### New error
 `accountDeleteFailed`, titled "Account Delete Failed": "We couldn't finish deleting your
 account. Some of your data may already be deleted." Guidance: "Please tap Delete account to
-finish." It covers Apple's sheet failing, a failed revocation, and a failed function call.
+finish." It covers a failed function call.
 
 ## Risks / Trade-offs
 
 - [The function deletes the account but its reply is lost] → the session check after the
   failed call finds the account gone and signs out; no error shows.
-- [The Apple token is revoked, then the function fails] → the account stays and the Apple ID
-  no longer lists MedalWall; deleting again shows Apple's sheet, which grants and then revokes
-  afresh.
 - [Someone with the unlocked phone confirms the alert] → the account is deleted. They could
-  already delete every medal one by one; the alert guards against accidents, and an Apple
-  account also needs Apple's sheet.
+  already delete every medal one by one; the alert guards against accidents.
+- [Apple and Google sign-in are not revoked] → Medal Wall stays listed under the person's Apple
+  ID and Google account until they remove it there, and signing up again with Apple gets no
+  name from Apple, which shares it only on the first sign-in. MW-44 revokes both.
 - [The first call after a quiet spell starts the function cold] → it takes a few seconds; the
   Deleting overlay covers the wait.
 - [Races keep a deleted uid as `createdBy`] → nobody can edit or delete them until the admin web
@@ -158,12 +147,4 @@ finish." It covers Apple's sheet failing, a failed revocation, and a failed func
 - Deploy the function before 2.0.0 is released (`cd functions && npm run deploy`). The first
   deploy turns on the Google Cloud services Cloud Functions needs and asks for a cleanup policy
   for its build images. The current app never calls the function, so deploying early is safe.
-- In the Firebase console, check that the Apple provider has the Services ID, Apple Team ID, Key
-  ID and private key, which `revokeToken(withAuthorizationCode:)` needs.
 - No rules deploy and no data migration: the rules do not change, and 1.1.0 had no accounts.
-
-## Open Questions
-
-- Whether `revokeToken(withAuthorizationCode:)` needs a recent sign-in; confirm on a device with
-  a session signed in long ago. If it does, the identity token from the same Apple sheet
-  reauthenticates first.

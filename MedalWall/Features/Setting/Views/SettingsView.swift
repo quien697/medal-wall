@@ -60,7 +60,7 @@ struct SettingsView: View {
     .background(Color.Background.primary)
     .alert(isPresented: $isPresentingDeleteAccountConfirm) {
       .deleteConfirmation(
-        viewModel.deletePrompt,
+        .account,
         onDelete: {
           Task {
             await viewModel.deleteAccount(userManager: userManager)
