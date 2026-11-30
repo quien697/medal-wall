@@ -25,6 +25,11 @@
       `users/{uid}`, `deleteFiles` with prefix `users/{uid}/`, then `deleteUser`, with
       `auth/user-not-found` counted as done; make the tests pass
 - [x] 1.4 Run the functions suite and the rules suite (`cd rules-tests && npm test`)
+- [x] 1.5 Test that a call writes `deletedAccounts/{uid}` and none for another user; in
+      `rules-tests/`, that once the mark exists its owner can't create their profile, a medal or
+      a file, that another account's mark changes nothing, and that clients can't read, write
+      or remove a mark. Watch them fail, then write the mark first in `deleteAccount` and check
+      it on create in `firestore.rules` and `storage.rules`
 
 ## 2. Auth service
 
@@ -83,7 +88,8 @@
 ## 8. Verify and release prep
 
 - [x] 8.1 Build, then run the full app test suite, the functions suite and the rules suite
-- [x] 8.2 With the user's go-ahead, deploy the function (`cd functions && npm run deploy`)
+- [ ] 8.2 With the user's go-ahead, deploy the rules (`cd rules-tests && npm run deploy`), then
+      the function (`cd functions && npm run deploy`)
 - [x] 8.3 By hand, delete a test account signed in each way (Apple, Google, email link) and one
       with several methods linked, and check that Firestore, Storage and Firebase Auth are empty
       for it, that races it created still show, and that signing in again creates an empty

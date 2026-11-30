@@ -37,6 +37,9 @@ Settings only offers Sign out (Jira MW-41). The 2.0.0 release waits for this.
   v2) holds the callable `deleteAccount`, in `asia-east1` beside the Firestore database, with
   tests against the Auth, Firestore and Storage emulators. `firebase.json` gains the functions
   source and the Auth emulator. The function must be deployed before 2.0.0 ships.
+- **Security rules:** the function first marks the account in `deletedAccounts/{uid}`, and
+  `firestore.rules` and `storage.rules` refuse creating anything under `users/{uid}` once the
+  mark exists, so a device still signed in can't add to a deleted account.
 - **Auth:** `validateSession()` returns whether anyone is still signed in. The Apple sign-in
   sheet moves from `LoginViewModel` into `FirebaseAuthService`, beside Google's.
 - **Calling the function:** a new `AccountDeletionService` protocol, implemented by
@@ -45,4 +48,4 @@ Settings only offers Sign out (Jira MW-41). The 2.0.0 release waits for this.
 - **State:** `UserManager` runs the deletion and holds whether it is running.
 - **UI:** `SettingsView` gains the Account section and a new `SettingsViewModel`; the app's
   root shows a full-screen "Deleting your account…" screen while the function runs.
-- No Firestore schema, security rule, design-token or package dependency changes.
+- No change to existing documents, and no design-token or package dependency changes.

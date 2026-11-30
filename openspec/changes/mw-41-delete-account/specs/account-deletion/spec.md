@@ -27,7 +27,9 @@ function SHALL accept only a signed-in caller, SHALL take no input, and SHALL de
 caller's own account: the user document `users/{uid}` with every document under it, every file
 under Storage `users/{uid}/`, and then, last, the Firebase account. Each of these SHALL succeed
 when there is nothing left for it to delete. Races, editions and their photos SHALL stay, with
-`createdBy` keeping the deleted account's uid. From the moment the deletion starts, after the
+`createdBy` keeping the deleted account's uid. Before deleting anything, the function SHALL mark
+the account deleted, and from then on the security rules SHALL refuse creating any document or
+file under `users/{uid}`. From the moment the deletion starts, after the
 confirmation, the app SHALL show a full-screen "Deleting your account…" screen that blocks the
 app, until the login screen appears or the deletion fails. When the function succeeds, the app
 SHALL sign out and the login screen SHALL appear. While the deletion runs, the app SHALL NOT
@@ -66,6 +68,11 @@ load the profile, and it SHALL create a missing profile only for an account that
 #### Scenario: Another device is still signed in
 - **WHEN** a device still signed in to the deleted account opens the app
 - **THEN** it signs out without creating a profile for the account
+
+#### Scenario: Another device adds to the account during or after deletion
+- **WHEN** a device still signed in to the account, with its sign-in token still valid, adds a
+  profile, medal or photo once the deletion has started
+- **THEN** the rules refuse it, and nothing is left under the account
 
 #### Scenario: Deletion is running
 - **WHEN** the function is running

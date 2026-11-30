@@ -110,6 +110,16 @@ describe("a user's own files", () => {
     }
   });
 
+  test('once the account is deleted, nothing can be uploaded to it', async () => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), 'deletedAccounts/alice'), { deletedAt: new Date() });
+    });
+    for (const path of paths) {
+      await assertFails(upload('alice', path));
+    }
+    await assertSucceeds(upload('bob', 'users/bob/avatar/3F2A.jpg'));
+  });
+
   test('nothing else under the user is writable', async () => {
     await assertFails(upload('alice', 'users/alice/other/file.jpg'));
   });

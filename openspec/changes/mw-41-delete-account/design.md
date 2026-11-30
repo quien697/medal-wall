@@ -50,17 +50,28 @@ takes no input: the uid comes from `request.auth`, so a caller can only delete t
 account. It:
 
 1. refuses a call without `request.auth` (`unauthenticated`);
-2. deletes `users/{uid}` and everything under it with `Firestore.recursiveDelete`, which
+2. marks the account deleted, writing `deletedAccounts/{uid}` with a server `deletedAt`;
+3. deletes `users/{uid}` and everything under it with `Firestore.recursiveDelete`, which
    covers `medals` and any later subcollection;
-3. deletes every file under Storage `users/{uid}/` with `bucket.deleteFiles({ prefix })`; the
+4. deletes every file under Storage `users/{uid}/` with `bucket.deleteFiles({ prefix })`; the
    prefix ends in `/`, so another uid that starts with this one is untouched;
-4. deletes the Firebase account with `Auth.deleteUser(uid)`, counting `auth/user-not-found`
+5. deletes the Firebase account with `Auth.deleteUser(uid)`, counting `auth/user-not-found`
    as done.
 
 The data goes before the account, so a failure leaves the account and the user can try again,
 and every step succeeds when there is nothing left to delete. Any other failure throws
-`internal`. The function uses the Admin SDK, which security rules do not govern, so the rules
-stay as they are and clients still cannot delete a user document.
+`internal`. The function uses the Admin SDK, which security rules do not govern, so clients
+still cannot delete a user document.
+
+The mark comes first because another device still signed in to the account keeps a valid
+sign-in token for up to an hour, and the rules would accept what it adds meanwhile, after the
+function had deleted that part or while it was listing it. `firestore.rules` and
+`storage.rules` refuse creating a profile, medal or file under `users/{uid}` once the mark
+exists. Only creating checks it: whatever exists by then is deleted after the mark, and a
+deleted document or file can only come back by being created, so edits pay no extra read.
+Clients cannot read, write or remove a mark. A mark holds no personal data and stays, as the
+uid in a race's `createdBy` does; Firebase never reuses a uid, so it cannot block a new
+account.
 
 `functions/` has its own `npm test`, which runs the handler directly, with a fake `auth`,
 against the Auth, Firestore and Storage emulators (`firebase emulators:exec`, project
@@ -90,8 +101,8 @@ A failure at 3 clears `isDeletingAccount`, leaves the user signed in and throws
 function deleted the account but its reply was lost, the check signs out and nothing is
 thrown.
 
-Nothing may bring the deleted profile back, because `loadProfile()` creates `users/{uid}` when
-it finds none. While `isDeletingAccount` is set, `UserManager` does not reload the profile, so
+The app doesn't try to bring the deleted profile back either, though the rules would refuse
+it: `loadProfile()` creates `users/{uid}` when it finds none. While `isDeletingAccount` is set, `UserManager` does not reload the profile, so
 a connection change or a return to the app mid-deletion can't find the document gone and
 create it again. On any device, a missing profile is created only once the session check finds
 the account still exists, so a device still signed in to a deleted account signs out instead.
@@ -141,9 +152,8 @@ finish." It covers a failed function call.
 - [Apple and Google sign-in are not revoked] → Medal Wall stays listed under the person's Apple
   ID and Google account until they remove it there, and signing up again with Apple gets no
   name from Apple, which shares it only on the first sign-in. MW-44 revokes both.
-- [Another device already open on the account adds a medal or photo after the deletion] → its
-  sign-in token stays valid for up to an hour and the rules still accept it, so that medal or
-  photo is left behind.
+- [Every new profile, medal and file costs one more document read, for the mark check] → a
+  few reads per user on a busy day; edits and reads don't check it.
 - [The first call after a quiet spell starts the function cold] → it takes a few seconds; the
   Deleting overlay covers the wait.
 - [Races keep a deleted uid as `createdBy`] → nobody can edit or delete them until the admin web
@@ -156,4 +166,6 @@ finish." It covers a failed function call.
 - Deploy the function before 2.0.0 is released (`cd functions && npm run deploy`). The first
   deploy turns on the Google Cloud services Cloud Functions needs and asks for a cleanup policy
   for its build images. The current app never calls the function, so deploying early is safe.
-- No rules deploy and no data migration: the rules do not change, and 1.1.0 had no accounts.
+- Deploy the rules (`cd rules-tests && npm run deploy`) before the function. Until the function
+  writes a mark, the rules' check finds none and changes nothing, so this order is safe.
+- No data migration: 1.1.0 had no accounts.

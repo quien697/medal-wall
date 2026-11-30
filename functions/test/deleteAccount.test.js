@@ -91,6 +91,14 @@ test("a call deletes the caller's document, medals, files and Firebase account",
   assert.equal(await authUserExists('abc'), false);
 });
 
+test('a call marks the account deleted, so the rules refuse what a device still signed in adds', async () => {
+  await seedUser('abc');
+
+  await callAs('abc');
+
+  assert.equal(await documentExists('deletedAccounts/abc'), true);
+});
+
 test("another user's data stays, including a uid that starts with the caller's", async () => {
   await seedUser('abc');
   await seedUser('abcd');
@@ -102,6 +110,7 @@ test("another user's data stays, including a uid that starts with the caller's",
   assert.equal(await fileExists('users/abcd/avatar/avatar.jpg'), true);
   assert.equal(await fileExists('users/abcd/medals/medal-1/event/photo-1.jpg'), true);
   assert.equal(await authUserExists('abcd'), true);
+  assert.equal(await documentExists('deletedAccounts/abcd'), false);
 });
 
 test('a race the caller created stays', async () => {

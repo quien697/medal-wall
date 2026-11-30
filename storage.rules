@@ -29,14 +29,23 @@ service firebase.storage {
           || firestore.get(racePath(raceId)).data.createdBy == request.auth.uid);
     }
 
+    // The deleteAccount function marks an account deleted before it deletes anything, so a device
+    // still signed in can't add to it. Only uploading a new file checks the mark: whatever exists
+    // by then is deleted after it, and a deleted file can only come back as a new one.
+    function isDeletedAccount(uid) {
+      return firestore.exists(/databases/(default)/documents/deletedAccounts/$(uid));
+    }
+
     match /users/{uid}/avatar/{file} {
       allow read, delete: if isUser(uid);
-      allow create, update: if isUser(uid) && isAllowedPhoto();
+      allow create: if isUser(uid) && isAllowedPhoto() && !isDeletedAccount(uid);
+      allow update: if isUser(uid) && isAllowedPhoto();
     }
 
     match /users/{uid}/medals/{medalId}/{allPaths=**} {
       allow read, delete: if isUser(uid);
-      allow create, update: if isUser(uid) && isAllowedPhoto();
+      allow create: if isUser(uid) && isAllowedPhoto() && !isDeletedAccount(uid);
+      allow update: if isUser(uid) && isAllowedPhoto();
     }
 
     // A race's files only at the four logo paths the app uses, the same rules for each.

@@ -11,6 +11,13 @@ service cloud.firestore {
       return signedIn() && request.auth.uid == uid;
     }
 
+    // The deleteAccount function marks an account deleted before it deletes anything, so a device
+    // still signed in can't add to it. Only creating checks the mark: whatever exists by then is
+    // deleted after it, and a deleted document can only come back by being created.
+    function isDeletedAccount(uid) {
+      return exists(/databases/$(database)/documents/deletedAccounts/$(uid));
+    }
+
     function changedKeys() {
       return request.resource.data.diff(resource.data).affectedKeys();
     }
@@ -86,7 +93,7 @@ service cloud.firestore {
 
     match /users/{uid} {
       allow get: if isUser(uid);
-      allow create: if isUser(uid) && request.resource.data.uid == uid;
+      allow create: if isUser(uid) && request.resource.data.uid == uid && !isDeletedAccount(uid);
       allow update: if isUser(uid) && !changedKeys().hasAny(['uid']);
 
       match /medals/{medalId} {
@@ -94,7 +101,8 @@ service cloud.firestore {
         allow create: if isUser(uid)
           && request.resource.data.userID == uid
           && request.resource.data.id == medalId
-          && isValidMedal(request.resource.data);
+          && isValidMedal(request.resource.data)
+          && !isDeletedAccount(uid);
         allow update: if isUser(uid)
           && !changedKeys().hasAny(['userID', 'id'])
           && isValidMedal(request.resource.data);
