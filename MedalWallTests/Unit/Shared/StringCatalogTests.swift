@@ -204,6 +204,27 @@ struct StringCatalogTests {
       ] == "「距離」設定配速單位（/公里 或 /英里）及自訂距離的預設單位。距離一律依輸入時的單位顯示。")
   }
 
+  @Test("The account deletion's zh-TW strings ship translated")
+  func testAccountDeletionKeysAreTranslated() {
+    #expect(zhTWTable["Account"] == "帳號")
+    #expect(zhTWTable["Delete account"] == "刪除帳號")
+    #expect(zhTWTable["Delete account?"] == "刪除帳號？")
+    #expect(
+      zhTWTable[
+        "Your medals, photos and profile will be permanently deleted. Races you added stay for "
+          + "other runners."
+      ] == "你的獎牌、照片與個人資料將永久刪除。你新增的賽事會保留給其他跑者。")
+    #expect(zhTWTable["Deleting your account…"] == "正在刪除你的帳號…")
+    #expect(
+      zhTWTable["Keep Medal Wall open until this finishes."] == "完成前請保持 Medal Wall 開啟。")
+    #expect(zhTWTable["Account Delete Failed"] == "帳號刪除失敗")
+    #expect(
+      zhTWTable[
+        "We couldn't finish deleting your account. Some of your data may already be deleted."
+      ] == "我們無法完成刪除你的帳號。你的部分資料可能已被刪除。")
+    #expect(zhTWTable["Please tap Delete account to finish."] == "請點選「刪除帳號」以完成。")
+  }
+
   @Test("The label VoiceOver reads for a skeleton ships translated")
   func testSkeletonLabelIsTranslated() {
     #expect(zhTWTable["Loading"] == "載入中")
@@ -240,6 +261,11 @@ struct StringCatalogTests {
     #expect(zhTWTable["Distance must be greater than zero, with at most 4 decimal places."] == nil)
     #expect(
       zhTWTable["Please enter a distance greater than 0, with up to 4 decimal places."] == nil)
+  }
+
+  @Test("The account deletion's retired Apple line is gone from the catalog")
+  func testRetiredAccountDeletionStringRemoved() {
+    #expect(zhTWTable["To finish, confirm with Apple."] == nil)
   }
 
   @Test("The Races list's retired search strings are gone from the catalog")

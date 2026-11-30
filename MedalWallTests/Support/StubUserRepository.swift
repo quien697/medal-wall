@@ -67,6 +67,11 @@ actor StubUserRepository: UserRepository {
     fetchesFromCache = isFromCache
   }
 
+  /// Removes the profile, as when the server deletes the account.
+  func removeUser() {
+    user = nil
+  }
+
   /// Waits until a held create has started.
   func waitForCreateToStart() async {
     guard !hasCreateStarted else { return }

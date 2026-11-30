@@ -191,6 +191,17 @@ struct LocalizedDisplayStringTests {
     #expect(translated("Please sign in and try again.") == "請登入後再試一次。")
   }
 
+  @Test("A failed account deletion warns that some data may be gone and says how to finish")
+  func testAccountDeleteFailedStrings() {
+    let error = AppError.accountDeleteFailed
+
+    #expect(error.title == "Account Delete Failed")
+    #expect(
+      error.message
+        == "We couldn't finish deleting your account. Some of your data may already be deleted.")
+    #expect(error.guidance == "Please tap Delete account to finish.")
+  }
+
   @Test("An invalid distance names its range and the four-decimal limit")
   func testInvalidDistanceStrings() {
     let error = AppError.invalidDistance
@@ -275,5 +286,15 @@ struct LocalizedDisplayStringTests {
     )
     #expect(translated("This can't be undone.") == "此操作無法復原。")
     #expect(translated("It's deleted when you save the race.") == "儲存賽事後才會刪除。")
+  }
+
+  @Test("The account delete prompt says what goes and what stays")
+  func testAccountDeletePrompt() {
+    let whatGoes =
+      "Your medals, photos and profile will be permanently deleted. Races you added stay for "
+      + "other runners."
+
+    #expect(DeletePrompt.account.title == "Delete account?")
+    #expect(DeletePrompt.account.message == "\(whatGoes)\n\nThis can't be undone.")
   }
 }

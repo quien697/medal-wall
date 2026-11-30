@@ -6,6 +6,7 @@
 //
 
 import AuthenticationServices
+import CryptoKit
 import FirebaseAuth
 import FirebaseCore
 import Foundation
@@ -22,8 +23,10 @@ protocol AuthService {
   func observeAuthState(
     _ onChange: @escaping @MainActor ((uid: String, email: String?)?) async -> Void)
 
-  /// Signs out if the server no longer accepts the signed-in account.
-  func validateSession() async
+  /// Signs out if the server no longer accepts the signed-in account, and returns whether
+  /// anyone is still signed in.
+  @discardableResult
+  func validateSession() async -> Bool
 
   /// Ends the session on this device.
   func signOut() throws
@@ -64,8 +67,10 @@ final class FirebaseAuthService: AuthService {
 
   /// Reloads the current user from Firebase to verify the account can still be used.
   /// Signs out locally if the account was deleted or disabled — e.g. in the Firebase console.
-  func validateSession() async {
-    guard let user = Auth.auth().currentUser else { return }
+  /// Returns whether anyone is still signed in; being offline keeps the session.
+  @discardableResult
+  func validateSession() async -> Bool {
+    guard let user = Auth.auth().currentUser else { return false }
 
     do {
       try await user.reload()
@@ -74,6 +79,7 @@ final class FirebaseAuthService: AuthService {
         try? signOut()
       }
     }
+    return Auth.auth().currentUser != nil
   }
 
   /// Whether a failed reload means the account can no longer be used on this device.
@@ -109,6 +115,100 @@ final class FirebaseAuthService: AuthService {
   }
 
   // MARK: - Functions -> Sign in Apple
+  /// What Apple's sheet returns: the identity token and nonce Firebase signs in with, and the
+  /// name Apple shares on the first sign-in only.
+  struct AppleCredential {
+    let idToken: String
+    let rawNonce: String
+    let fullName: PersonNameComponents?
+  }
+
+  /// Presents Apple's sign-in sheet over `anchor`, asking for the name and email, and returns
+  /// what it gives back.
+  ///
+  /// Throws `CancellationError` when the user closes the sheet, as `requestGoogleTokens` does.
+  /// `@MainActor` spelled out: the app target already defaults to it, but this file is also
+  /// compiled into the test module, which doesn't, and Apple's sheet is UIKit.
+  @MainActor
+  func requestAppleCredential(
+    presenting anchor: ASPresentationAnchor
+  ) async throws -> AppleCredential {
+    let nonce = try Self.randomNonceString()
+    let request = ASAuthorizationAppleIDProvider().createRequest()
+    request.requestedScopes = [.fullName, .email]
+    request.nonce = Self.sha256(nonce)
+
+    let delegate = AppleSignInDelegate(anchor: anchor)
+    let controller = ASAuthorizationController(authorizationRequests: [request])
+    controller.delegate = delegate
+    controller.presentationContextProvider = delegate
+    controller.performRequests()
+
+    let authorization: ASAuthorization
+    do {
+      authorization = try await delegate.waitForAuthorization()
+    } catch  where Self.isAppleCancellation(error) {
+      throw CancellationError()
+    }
+
+    guard let appleIDCredential = authorization.credential as? ASAuthorizationAppleIDCredential
+    else {
+      throw AppError.invalidCredential
+    }
+    guard let identityToken = appleIDCredential.identityToken else {
+      throw AppError.missingIdentityToken
+    }
+    guard let idToken = String(data: identityToken, encoding: .utf8) else {
+      throw AppError.tokenSerializationFailed(identityToken.debugDescription)
+    }
+
+    return AppleCredential(
+      idToken: idToken,
+      rawNonce: nonce,
+      fullName: appleIDCredential.fullName
+    )
+  }
+
+  /// Whether an error is Apple's sheet reporting that the user closed it. Apple reports some
+  /// closings as `.unknown` rather than `.canceled`, so both count.
+  static func isAppleCancellation(_ error: Error) -> Bool {
+    guard let code = (error as? ASAuthorizationError)?.code else { return false }
+    return code == .canceled || code == .unknown
+  }
+
+  /// Generates a cryptographically secure random nonce string using `SecRandomCopyBytes`.
+  /// The nonce is sent with the sign-in request so Apple can tie the ID token back to
+  /// this specific request, preventing replay attacks.
+  private static func randomNonceString(length: Int = 32) throws(AppError) -> String {
+    precondition(length > 0)
+    var randomBytes = [UInt8](repeating: 0, count: length)
+    let errorCode = SecRandomCopyBytes(kSecRandomDefault, randomBytes.count, &randomBytes)
+    guard errorCode == errSecSuccess else {
+      throw AppError.nonceFailed("\(errorCode)")
+    }
+
+    let charset: [Character] = Array(
+      "0123456789ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvwxyz-._")
+    let nonce = randomBytes.map { byte in
+      // Pick a random character from the set, wrapping around if needed.
+      charset[Int(byte) % charset.count]
+    }
+
+    return String(nonce)
+  }
+
+  /// Returns the SHA256 hash of the given string as a hex-encoded string.
+  /// The hashed nonce is sent to Apple; Firebase then re-hashes the original
+  /// and compares both values to verify the response is untampered.
+  private static func sha256(_ input: String) -> String {
+    let inputData = Data(input.utf8)
+    let hashedData = SHA256.hash(data: inputData)
+    let hashString = hashedData.compactMap {
+      String(format: "%02x", $0)
+    }.joined()
+    return hashString
+  }
+
   /// Signs in to Firebase with the identity token and nonce from Sign in with Apple.
   @discardableResult
   func signInWithApple(

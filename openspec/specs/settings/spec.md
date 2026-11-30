@@ -3,7 +3,8 @@
 ## Purpose
 Hold the user's app-level preferences — the appearance mode (system/light/dark), the app
 language (system/English/繁體中文), and the distance unit (kilometers/miles) — each applied
-immediately and stored locally on-device rather than synced.
+immediately and stored locally on-device rather than synced. Settings also holds the Account
+section, where the user deletes their account (`account-deletion`).
 ## Requirements
 ### Requirement: Appearance Preference
 The system SHALL allow a user to choose an appearance mode — system, light, or dark —
@@ -63,4 +64,19 @@ they were entered.
 - **THEN** beneath the Preferences section a description states that the distance unit sets
   the pace unit and the starting unit for a custom distance, and that distances always show
   as they were entered
+
+### Requirement: Account Section
+Settings SHALL show an Account section after the Preferences section, headed "Account", with
+one row: Delete account, in the error colour, which starts the deletion described by the
+`account-deletion` capability.
+
+#### Scenario: User opens Settings
+- **WHEN** a signed-in user opens Settings
+- **THEN** an Account section follows Preferences, holding a red Delete account row
+
+#### Scenario: Strings in Traditional Chinese
+- **WHEN** the app language is 繁體中文
+- **THEN** the Account section, the deletion's confirmation, the "Deleting your account…"
+  screen and the deletion's error all show in Traditional Chinese, with Delete account reading
+  刪除帳號
 

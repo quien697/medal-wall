@@ -156,6 +156,36 @@ describe('users/{uid}', () => {
   });
 });
 
+describe('a deleted account', () => {
+  /** What the deleteAccount function writes before it deletes anything. */
+  async function markDeleted(uid) {
+    await seed(`deletedAccounts/${uid}`, { deletedAt: new Date() });
+  }
+
+  test('its profile cannot be created again', async () => {
+    await markDeleted('alice');
+    await assertFails(setDoc(doc(db('alice'), 'users/alice'), user('alice')));
+  });
+
+  test('no medal can be added to it', async () => {
+    await markDeleted('alice');
+    await assertFails(setDoc(doc(db('alice'), 'users/alice/medals/medal-1'), medal('alice')));
+  });
+
+  test("another account's deletion changes nothing for this one", async () => {
+    await markDeleted('bob');
+    await assertSucceeds(setDoc(doc(db('alice'), 'users/alice'), user('alice')));
+    await assertSucceeds(setDoc(doc(db('alice'), 'users/alice/medals/medal-1'), medal('alice')));
+  });
+
+  test('the app cannot read, write or remove the deletion marks', async () => {
+    await markDeleted('alice');
+    await assertFails(getDoc(doc(db('alice'), 'deletedAccounts/alice')));
+    await assertFails(deleteDoc(doc(db('alice'), 'deletedAccounts/alice')));
+    await assertFails(setDoc(doc(db('bob'), 'deletedAccounts/bob'), { deletedAt: new Date() }));
+  });
+});
+
 describe('users/{uid}/medals/{medalId}', () => {
   const medalPath = 'users/alice/medals/medal-1';
 

@@ -93,6 +93,8 @@ iOSInjectionProject/
 .firebase/
 *-debug.log
 rules-tests/node_modules/
+functions/node_modules/
+functions/lib/
 
 # AI Agent
 CLAUDE.local.md

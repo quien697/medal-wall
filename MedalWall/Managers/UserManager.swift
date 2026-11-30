@@ -14,6 +14,7 @@ final class UserManager {
   private let authService: any AuthService
   private let networkMonitor: any NetworkMonitor
   private let storageService: any PhotoStorage
+  private let accountDeletionService: any AccountDeletionService
   private let defaults: UserDefaults
   private var currentUserEmail: String?
   /// Why the profile could not load; nil while it is loading or once it has.
@@ -26,6 +27,10 @@ final class UserManager {
   private(set) var currentUserID: String?
   private(set) var currentUser: User?
   private(set) var isLoadingAuth = true
+  /// Whether the account is being deleted, so the deleting screen covers the app. It stays
+  /// true until the sign-out that follows reaches the manager, so the login screen takes over
+  /// from it directly.
+  private(set) var isDeletingAccount = false
   /// A sign-in that failed outside the login screen's own buttons — an email sign-in link
   /// opened from Mail. The login screen shows it and resets it to nil.
   var signInError: AppError?
@@ -64,6 +69,7 @@ final class UserManager {
     authService: (any AuthService)? = nil,
     networkMonitor: (any NetworkMonitor)? = nil,
     storageService: (any PhotoStorage)? = nil,
+    accountDeletionService: (any AccountDeletionService)? = nil,
     defaults: UserDefaults = .standard
   ) {
     self.defaults = defaults
@@ -71,6 +77,7 @@ final class UserManager {
     self.authService = authService ?? FirebaseAuthService()
     self.networkMonitor = networkMonitor ?? NWPathNetworkMonitor()
     self.storageService = storageService ?? StorageService()
+    self.accountDeletionService = accountDeletionService ?? FirebaseAccountDeletionService()
     self.authService.observeAuthState { [weak self] account in
       await self?.authStateDidChange(account)
     }
@@ -105,6 +112,24 @@ final class UserManager {
   /// Signs the current user out of Firebase.
   func signOut() throws {
     try authService.signOut()
+  }
+
+  /// Deletes the signed-in account on the server, then signs out. Fails at once when offline.
+  /// Any other failure leaves the user signed in and throws `accountDeleteFailed`, unless the
+  /// session check after it finds the account already gone, as when the server deleted it but
+  /// its reply was lost; that signs out and reports nothing.
+  func deleteAccount() async throws {
+    guard await networkMonitor.isConnected() else { throw AppError.noInternetConnection }
+
+    isDeletingAccount = true
+    do {
+      try await accountDeletionService.deleteAccount()
+      try authService.signOut()
+    } catch {
+      guard await authService.validateSession() else { return }
+      isDeletingAccount = false
+      throw AppError.accountDeleteFailed
+    }
   }
 
   /// Persists an updated profile to Firestore, uploading a new photo's checked JPEG to Storage
@@ -162,6 +187,7 @@ final class UserManager {
       signInError = nil
       defaults.removeObject(forKey: FirebaseAuthService.pendingEmailSignInKey)
     }
+    isDeletingAccount = false
     currentUserID = account?.uid
     currentUserEmail = account?.email
     currentUser = nil
@@ -178,9 +204,11 @@ final class UserManager {
     await loadProfile()
   }
 
-  /// Loads the signed-in user's profile, creating it on first sign-in. When it can't load,
-  /// no profile stands in for it: `currentUser` stays nil and `profileLoadError` says why.
-  /// A result that arrives after the account has changed is dropped.
+  /// Loads the signed-in user's profile, creating it on first sign-in once the session check
+  /// finds the account still exists, so a device still signed in to a deleted account can't
+  /// bring its profile back. When it can't load, no profile stands in for it: `currentUser`
+  /// stays nil and `profileLoadError` says why. A result that arrives after the account has
+  /// changed is dropped.
   private func loadProfile() async {
     guard let uid = currentUserID else { return }
     let email = currentUserEmail
@@ -193,6 +221,7 @@ final class UserManager {
         profile = fetched.user
         isFromCache = fetched.isFromCache
       } else {
+        guard await authService.validateSession() else { return }
         profile = User(uid: uid, email: email)
         try await repository.createUser(profile)
         isFromCache = false
@@ -215,9 +244,9 @@ final class UserManager {
   }
 
   /// Loads the profile again if the last attempt failed, or replaces the phone's copy with
-  /// the server's.
+  /// the server's. Never while the account is being deleted, which would create it again.
   private func reloadProfileIfNeeded() async {
-    guard isProfileUnavailable || isProfileFromCache else { return }
+    guard !isDeletingAccount, isProfileUnavailable || isProfileFromCache else { return }
 
     await loadProfile()
   }

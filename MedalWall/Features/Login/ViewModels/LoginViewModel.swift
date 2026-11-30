@@ -6,7 +6,6 @@
 //
 
 import AuthenticationServices
-import CryptoKit
 import Foundation
 
 enum ActiveSignIn {
@@ -144,87 +143,23 @@ final class LoginViewModel {
     }
 
     do {
-      let nonce = try randomNonceString()
-      let request = ASAuthorizationAppleIDProvider().createRequest()
-      request.requestedScopes = [.fullName, .email]
-      request.nonce = sha256(nonce)
-
-      let delegate = AppleSignInDelegate(anchor: keyWindow)
-      let controller = ASAuthorizationController(authorizationRequests: [request])
-      controller.delegate = delegate
-      controller.presentationContextProvider = delegate
-      controller.performRequests()
-
-      let authorization = try await delegate.waitForAuthorization()
-
-      guard let appleIDCredential = authorization.credential as? ASAuthorizationAppleIDCredential
-      else {
-        self.error = .invalidCredential
-        return
-      }
-      guard let appleIDToken = appleIDCredential.identityToken else {
-        self.error = .missingIdentityToken
-        return
-      }
-      guard let idTokenString = String(data: appleIDToken, encoding: .utf8) else {
-        self.error = .tokenSerializationFailed(appleIDToken.debugDescription)
-        return
-      }
+      let credential = try await authService.requestAppleCredential(presenting: keyWindow)
 
       activeSignIn = .apple
       defer { activeSignIn = nil }
 
       try await authService.signInWithApple(
-        idTokenString: idTokenString,
-        rawNonce: nonce,
-        fullName: appleIDCredential.fullName
+        idTokenString: credential.idToken,
+        rawNonce: credential.rawNonce,
+        fullName: credential.fullName
       )
+    } catch is CancellationError {
+      // The user closed Apple's sheet; there is nothing to report.
+    } catch let error as AppError {
+      self.error = error
     } catch {
-      guard let authError = error as? ASAuthorizationError else {
-        self.error = .signInFailed
-        return
-      }
-
-      switch authError.code {
-      case .canceled, .unknown:
-        break
-      default:
-        self.error = .signInFailed
-      }
+      self.error = .signInFailed
     }
-  }
-
-  /// Generates a cryptographically secure random nonce string using `SecRandomCopyBytes`.
-  /// The nonce is sent with the sign-in request so Apple can tie the ID token back to
-  /// this specific request, preventing replay attacks.
-  private func randomNonceString(length: Int = 32) throws(AppError) -> String {
-    precondition(length > 0)
-    var randomBytes = [UInt8](repeating: 0, count: length)
-    let errorCode = SecRandomCopyBytes(kSecRandomDefault, randomBytes.count, &randomBytes)
-    guard errorCode == errSecSuccess else {
-      throw AppError.nonceFailed("\(errorCode)")
-    }
-
-    let charset: [Character] = Array(
-      "0123456789ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvwxyz-._")
-    let nonce = randomBytes.map { byte in
-      // Pick a random character from the set, wrapping around if needed.
-      charset[Int(byte) % charset.count]
-    }
-
-    return String(nonce)
-  }
-
-  /// Returns the SHA256 hash of the given string as a hex-encoded string.
-  /// The hashed nonce is sent to Apple; Firebase then re-hashes the original
-  /// and compares both values to verify the response is untampered.
-  private func sha256(_ input: String) -> String {
-    let inputData = Data(input.utf8)
-    let hashedData = SHA256.hash(data: inputData)
-    let hashString = hashedData.compactMap {
-      String(format: "%02x", $0)
-    }.joined()
-    return hashString
   }
 
   // MARK: - Functions -> Sign in with Google

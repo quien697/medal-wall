@@ -37,6 +37,7 @@ nonisolated enum AppError: LocalizedError, Equatable {
 
   // User Manager
   case notSignedIn
+  case accountDeleteFailed
 
   // Validation Errors
   case duplicateDistance
@@ -83,6 +84,8 @@ nonisolated enum AppError: LocalizedError, Equatable {
       .appLocalized("User Save Failed")
     case .notSignedIn:
       .appLocalized("Not Signed In")
+    case .accountDeleteFailed:
+      .appLocalized("Account Delete Failed")
     case .duplicateDistance:
       .appLocalized("Duplicate Distance")
     case .invalidDistance:
@@ -135,6 +138,9 @@ nonisolated enum AppError: LocalizedError, Equatable {
       .appLocalized("We couldn't save your user information.")
     case .notSignedIn:
       .appLocalized("You're not signed in.")
+    case .accountDeleteFailed:
+      .appLocalized(
+        "We couldn't finish deleting your account. Some of your data may already be deleted.")
     case .duplicateDistance:
       .appLocalized("This distance already exists.")
     case .invalidDistance:
@@ -182,6 +188,8 @@ nonisolated enum AppError: LocalizedError, Equatable {
       .appLocalized("Please try it again.")
     case .notSignedIn:
       .appLocalized("Please sign in and try again.")
+    case .accountDeleteFailed:
+      .appLocalized("Please tap Delete account to finish.")
     case .duplicateDistance:
       .appLocalized("Please try selecting a different distance or type.")
     case .invalidDistance:

@@ -24,6 +24,8 @@ final class StubAuthService: AuthService {
   private let emailLinkOutcome: Result<Void, AppError>
   /// What sending a sign-in link does: succeed, or throw the error.
   private let sendLinkOutcome: Result<Void, AppError>
+  /// Whether checking the session finds the account gone, as after a server-side deletion.
+  private let validationEndsSession: Bool
   /// Runs while a sign-in link is being sent, as if the user acted mid-send.
   var whileSendingLink: (@MainActor () async -> Void)?
   /// Runs while an email-link sign-in is in flight, as if something else happened meanwhile.
@@ -38,11 +40,13 @@ final class StubAuthService: AuthService {
   init(
     treatsURLsAsSignInLinks: Bool = false,
     emailLinkOutcome: Result<Void, AppError> = .success(()),
-    sendLinkOutcome: Result<Void, AppError> = .success(())
+    sendLinkOutcome: Result<Void, AppError> = .success(()),
+    validationEndsSession: Bool = false
   ) {
     self.treatsURLsAsSignInLinks = treatsURLsAsSignInLinks
     self.emailLinkOutcome = emailLinkOutcome
     self.sendLinkOutcome = sendLinkOutcome
+    self.validationEndsSession = validationEndsSession
   }
 
   // MARK: - Script control
@@ -59,7 +63,7 @@ final class StubAuthService: AuthService {
     onAuthStateChange = onChange
   }
 
-  func validateSession() async {}
+  func validateSession() async -> Bool { !validationEndsSession }
 
   func signOut() throws {
     signOutCount += 1
