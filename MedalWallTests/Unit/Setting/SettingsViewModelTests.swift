@@ -64,6 +64,18 @@ struct SettingsViewModelTests {
     #expect(viewModel.deletePrompt == .account(methods: [.email, .apple]))
   }
 
+  @Test("no confirmation shows when no sign-in method is known, as when the session just ended")
+  func testNoMethodsShowsNoConfirmation() async {
+    let authService = StubAuthService(signInMethods: [])
+    let manager = await makeSignedInManager(
+      authService: authService, deletionService: StubAccountDeletionService())
+    let viewModel = makeViewModel()
+
+    await viewModel.loadDeletePrompt(userManager: manager)
+
+    #expect(viewModel.deletePrompt == nil)
+  }
+
   // MARK: - Deleting
   @Test("deleting disconnects the methods the confirmation named, deletes, and shows nothing")
   func testDeletingDisconnectsAndDeletes() async {

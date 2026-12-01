@@ -27,13 +27,15 @@ final class SettingsViewModel {
 
   // MARK: - Functions
   /// Reads the account's sign-in methods and holds the confirmation that names them.
-  /// Taps while the methods load are ignored.
+  /// Taps while the methods load are ignored. No method known means the session has just
+  /// ended and the login screen is about to replace Settings, so nothing shows.
   func loadDeletePrompt(userManager: UserManager) async {
     guard !isLoadingDeletePrompt else { return }
 
     isLoadingDeletePrompt = true
     defer { isLoadingDeletePrompt = false }
-    deletePrompt = .account(methods: await userManager.signInMethods())
+    let methods = await userManager.signInMethods()
+    deletePrompt = methods.isEmpty ? nil : .account(methods: methods)
   }
 
   /// Deletes the account once the user has confirmed `prompt`, disconnecting the methods it
