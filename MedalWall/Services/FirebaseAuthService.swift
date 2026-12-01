@@ -312,9 +312,10 @@ final class FirebaseAuthService: AuthService {
     }
   }
 
-  /// Shows Apple's sheet, asking for nothing, and revokes with its authorization code only when
-  /// the Apple ID picked is the account's own. Revoking needs the account to still exist, so it
-  /// runs before the server deletion.
+  /// Shows Apple's sheet, asking for nothing, and revokes with its authorization code. Finishing
+  /// the sheet connects the phone's Apple ID to Medal Wall even when it isn't the account's own,
+  /// so its code is revoked either way, but only the account's own counts as disconnected.
+  /// Revoking needs the account to still exist, so it runs before the server deletion.
   @MainActor
   func disconnectApple(presenting window: UIWindow) async -> Bool {
     guard let linkedAppleID = Self.linkedAccount(.apple)?.uid else { return false }
@@ -328,23 +329,23 @@ final class FirebaseAuthService: AuthService {
 
     guard let authorization = try? await delegate.waitForAuthorization(),
       let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
-      credential.user == linkedAppleID,
       let codeData = credential.authorizationCode,
       let authorizationCode = String(data: codeData, encoding: .utf8)
     else { return false }
 
     do {
       try await Auth.auth().revokeToken(withAuthorizationCode: authorizationCode)
-      return true
     } catch {
       return false
     }
+    return credential.user == linkedAppleID
   }
 
   /// Uses the phone's saved Google sign-in when it is the linked account, since Firebase's
-  /// sign-out leaves it in place; otherwise Google's sheet, suggesting the linked email. A
-  /// different account signed in through the sheet is signed out of GoogleSignIn again, so it
-  /// isn't left on the phone.
+  /// sign-out leaves it in place; otherwise Google's sheet, suggesting the linked email.
+  /// Whichever account is then signed in is disconnected: a different one picked in the sheet
+  /// loses the access it just granted, though only the linked one counts as disconnected. A
+  /// failed disconnect signs out of GoogleSignIn, so no account is left on the phone.
   @MainActor
   func disconnectGoogle(presenting window: UIWindow) async -> Bool {
     guard let linkedAccount = Self.linkedAccount(.google),
@@ -362,17 +363,14 @@ final class FirebaseAuthService: AuthService {
       else { return false }
       googleUser = result.user
     }
-    guard googleUser?.userID == linkedAccount.uid else {
-      googleSignIn.signOut()
-      return false
-    }
 
     do {
       try await googleSignIn.disconnect()
-      return true
     } catch {
+      googleSignIn.signOut()
       return false
     }
+    return googleUser?.userID == linkedAccount.uid
   }
 
   /// The signed-in account's entry for `method`'s provider: the provider's own user ID and
