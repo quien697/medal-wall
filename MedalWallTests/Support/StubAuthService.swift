@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import UIKit
 
 @testable import MedalWall
 
@@ -30,23 +31,38 @@ final class StubAuthService: AuthService {
   var whileSendingLink: (@MainActor () async -> Void)?
   /// Runs while an email-link sign-in is in flight, as if something else happened meanwhile.
   var whileSigningInWithEmailLink: (@MainActor () async -> Void)?
+  /// The account's sign-in methods, as `signInMethods()` reads them.
+  private let methods: [SignInMethod]
+  /// Whether disconnecting Apple, and Google, succeeds.
+  private let disconnectsApple: Bool
+  private let disconnectsGoogle: Bool
+  /// Runs while a provider is being disconnected, as if the test looked at the app meanwhile.
+  var whileDisconnecting: (@MainActor (SignInMethod) async -> Void)?
 
   // MARK: - Recorded calls
   private(set) var emailLinkSignInEmails: [String] = []
   private(set) var sentLinkEmails: [String] = []
   private(set) var signOutCount = 0
+  /// The providers asked to disconnect, in order.
+  private(set) var disconnectCalls: [SignInMethod] = []
 
   // MARK: - Init
   init(
     treatsURLsAsSignInLinks: Bool = false,
     emailLinkOutcome: Result<Void, AppError> = .success(()),
     sendLinkOutcome: Result<Void, AppError> = .success(()),
-    validationEndsSession: Bool = false
+    validationEndsSession: Bool = false,
+    signInMethods: [SignInMethod] = [.email],
+    disconnectsApple: Bool = true,
+    disconnectsGoogle: Bool = true
   ) {
     self.treatsURLsAsSignInLinks = treatsURLsAsSignInLinks
     self.emailLinkOutcome = emailLinkOutcome
     self.sendLinkOutcome = sendLinkOutcome
     self.validationEndsSession = validationEndsSession
+    self.methods = signInMethods
+    self.disconnectsApple = disconnectsApple
+    self.disconnectsGoogle = disconnectsGoogle
   }
 
   // MARK: - Script control
@@ -85,6 +101,18 @@ final class StubAuthService: AuthService {
     try sendLinkOutcome.get()
   }
 
+  func signInMethods() async -> [SignInMethod] {
+    await currentMethods()
+  }
+
+  func disconnectApple(presenting window: UIWindow) async -> Bool {
+    await recordDisconnect(.apple)
+  }
+
+  func disconnectGoogle(presenting window: UIWindow) async -> Bool {
+    await recordDisconnect(.google)
+  }
+
   // MARK: - Recording
   /// Records an email-link sign-in on the main actor: the async requirement's witness runs
   /// nonisolated, so it cannot append to the stub's state directly.
@@ -106,5 +134,18 @@ final class StubAuthService: AuthService {
   /// `recordEmailLinkSignIn`.
   private func runWhileSigningInWithEmailLink() async {
     await whileSigningInWithEmailLink?()
+  }
+
+  /// Reads `methods` on the main actor, for the same reason as `recordEmailLinkSignIn`.
+  private func currentMethods() -> [SignInMethod] {
+    methods
+  }
+
+  /// Records a disconnect, runs `whileDisconnecting` and returns the scripted result, on the
+  /// main actor for the same reason as `recordEmailLinkSignIn`.
+  private func recordDisconnect(_ provider: SignInMethod) async -> Bool {
+    disconnectCalls.append(provider)
+    await whileDisconnecting?(provider)
+    return provider == .apple ? disconnectsApple : disconnectsGoogle
   }
 }

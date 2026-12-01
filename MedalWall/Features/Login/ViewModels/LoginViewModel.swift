@@ -29,6 +29,8 @@ final class LoginViewModel {
   /// An error shown over the email sheet while it is open: from sending the link, or from a
   /// link opened from Mail meanwhile.
   var emailSheetError: AppError?
+  /// What a completed deletion left connected, shown once on the login screen.
+  var stillConnectedNotice: StillConnectedNotice?
   /// Counts the email sheet's closings, so a send still running when the sheet closed
   /// cannot change what the sheet shows the next time it opens.
   private var emailSheetClosings = 0
@@ -123,6 +125,11 @@ final class LoginViewModel {
     } else {
       error = signInError
     }
+  }
+
+  /// Shows where to remove Medal Wall from the providers a completed deletion left connected.
+  func showStillConnected(_ providers: [SignInMethod]) {
+    stillConnectedNotice = StillConnectedNotice(providers: providers)
   }
 
   /// Resets email link flow state, call on sheet dismiss.

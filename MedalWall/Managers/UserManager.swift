@@ -34,6 +34,9 @@ final class UserManager {
   /// A sign-in that failed outside the login screen's own buttons — an email sign-in link
   /// opened from Mail. The login screen shows it and resets it to nil.
   var signInError: AppError?
+  /// The providers a completed deletion left connected. The login screen tells the user where
+  /// to remove Medal Wall from each and resets it to empty.
+  var stillConnected: [SignInMethod] = []
 
   // MARK: - Computed
   /// Whether the profile may be edited: only once it has come from the server.
@@ -114,19 +117,40 @@ final class UserManager {
     try authService.signOut()
   }
 
-  /// Deletes the signed-in account on the server, then signs out. Fails at once when offline.
-  /// Any other failure leaves the user signed in and throws `accountDeleteFailed`, unless the
-  /// session check after it finds the account already gone, as when the server deleted it but
-  /// its reply was lost; that signs out and reports nothing.
-  func deleteAccount() async throws {
+  /// The signed-in account's sign-in methods, read again from the server.
+  func signInMethods() async -> [SignInMethod] {
+    await authService.signInMethods()
+  }
+
+  /// Deletes the signed-in account on the server, then signs out. Fails at once when offline,
+  /// before any sheet. Apple, then Google, when among `methods`, are disconnected first, with
+  /// their sheets over the deleting screen: Firebase can only revoke for an account that still
+  /// exists. Each is best effort, and one left connected goes in `stillConnected` once the
+  /// deletion is done. Any other failure leaves the user signed in and throws
+  /// `accountDeleteFailed`, unless the session check after it finds the account already gone,
+  /// as when the server deleted it but its reply was lost; that counts as done and reports
+  /// nothing.
+  func deleteAccount(disconnecting methods: [SignInMethod], presenting window: UIWindow?)
+    async throws
+  {
     guard await networkMonitor.isConnected() else { throw AppError.noInternetConnection }
 
     isDeletingAccount = true
+    var leftConnected: [SignInMethod] = []
+    for provider in [SignInMethod.apple, .google] where methods.contains(provider) {
+      if await !disconnect(provider, presenting: window) {
+        leftConnected.append(provider)
+      }
+    }
     do {
       try await accountDeletionService.deleteAccount()
       try authService.signOut()
+      stillConnected = leftConnected
     } catch {
-      guard await authService.validateSession() else { return }
+      guard await authService.validateSession() else {
+        stillConnected = leftConnected
+        return
+      }
       isDeletingAccount = false
       throw AppError.accountDeleteFailed
     }
@@ -185,6 +209,7 @@ final class UserManager {
   private func authStateDidChange(_ account: (uid: String, email: String?)?) async {
     if account != nil {
       signInError = nil
+      stillConnected = []
       defaults.removeObject(forKey: FirebaseAuthService.pendingEmailSignInKey)
     }
     isDeletingAccount = false
@@ -202,6 +227,18 @@ final class UserManager {
     }
 
     await loadProfile()
+  }
+
+  /// Whether `provider` was disconnected. Without a window its sheet can't show, so it stays
+  /// connected.
+  private func disconnect(_ provider: SignInMethod, presenting window: UIWindow?) async -> Bool {
+    guard let window else { return false }
+
+    switch provider {
+    case .apple: return await authService.disconnectApple(presenting: window)
+    case .google: return await authService.disconnectGoogle(presenting: window)
+    case .email: return true
+    }
   }
 
   /// Loads the signed-in user's profile, creating it on first sign-in once the session check

@@ -276,6 +276,29 @@ struct LoginViewModelTests {
     #expect(viewModel.emailSheetError == nil)
   }
 
+  // MARK: - Still connected after a deletion
+  @Test("providers a deletion left connected show as the still-connected notice")
+  func testStillConnectedShowsNotice() throws {
+    let viewModel = LoginViewModel(
+      emailAuthService: StubAuthService(), networkMonitor: StubNetworkMonitor(),
+      defaults: try makeDefaults())
+
+    viewModel.showStillConnected([.apple, .google])
+
+    #expect(viewModel.stillConnectedNotice == StillConnectedNotice(providers: [.apple, .google]))
+  }
+
+  @Test("a deletion that left nothing connected shows no notice")
+  func testNothingConnectedShowsNoNotice() throws {
+    let viewModel = LoginViewModel(
+      emailAuthService: StubAuthService(), networkMonitor: StubNetworkMonitor(),
+      defaults: try makeDefaults())
+
+    viewModel.showStillConnected([])
+
+    #expect(viewModel.stillConnectedNotice == nil)
+  }
+
   @Test("closing the email sheet forgets an error it was still showing")
   func testClosingSheetClearsItsError() async throws {
     let networkMonitor = StubNetworkMonitor()

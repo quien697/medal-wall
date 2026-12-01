@@ -17,7 +17,6 @@ struct SettingsView: View {
   @AppStorage(DistanceUnit.storageKey) private var distanceUnit: DistanceUnit = .deviceDefault
   @State private var viewModel = SettingsViewModel()
   @State private var errorWrapper: ErrorWrapper?
-  @State private var isPresentingDeleteAccountConfirm = false
 
   // MARK: - Body
   var body: some View {
@@ -43,7 +42,9 @@ struct SettingsView: View {
       }  // Section
       .listRowBackground(Color.Surface.primary)
 
-      AccountSection(onDeleteAccount: { isPresentingDeleteAccountConfirm = true })
+      AccountSection(onDeleteAccount: {
+        Task { await viewModel.loadDeletePrompt(userManager: userManager) }
+      })
 
       Section {
         Button("Sign out") {
@@ -58,12 +59,12 @@ struct SettingsView: View {
     .toolbarTitleDisplayMode(.inline)
     .scrollContentBackground(.hidden)
     .background(Color.Background.primary)
-    .alert(isPresented: $isPresentingDeleteAccountConfirm) {
+    .alert(item: $viewModel.deletePrompt) { prompt in
       .deleteConfirmation(
-        .account,
+        prompt,
         onDelete: {
           Task {
-            await viewModel.deleteAccount(userManager: userManager)
+            await viewModel.deleteAccount(confirmed: prompt, userManager: userManager)
           }
         }
       )
