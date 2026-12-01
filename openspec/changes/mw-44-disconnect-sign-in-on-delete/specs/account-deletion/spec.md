@@ -3,11 +3,13 @@
 ### Requirement: Delete Account From Settings
 A signed-in user SHALL be able to delete their account from Settings. Tapping Delete account
 SHALL read the account's sign-in methods again from the server, using the methods the device
-already knows when that fails, and SHALL then ask for confirmation with the title "Delete
-account?". The message's first paragraph SHALL name the methods on its own line, "You sign in
-with …", listing those linked among email, Apple and Google in that order, joined as iOS joins
-a list in the app's language and the device's region ("email, Apple and Google", with a comma
-before "and" in US English), followed by "Your medals, photos and profile will be permanently
+already knows when that fails or takes more than two seconds, and SHALL then ask for
+confirmation with the title "Delete account?". When no method is known, as when the session has
+just ended, no confirmation SHALL show. The message's first paragraph SHALL name the methods on
+its own line, "You sign in with …", listing those linked among email, Apple and Google in that
+order, joined as iOS joins a list in the language the confirmation is shown in, with the
+device's region ("email, Apple, and Google", without the comma before "and" in British
+English), followed by "Your medals, photos and profile will be permanently
 deleted. Races you added stay for other runners." When Apple or Google is linked, the next
 paragraph SHALL say what follows, naming only the linked providers:
 
@@ -57,8 +59,19 @@ Cancel SHALL change nothing. Delete SHALL start the deletion (see Disconnect App
 - **THEN** the confirmation names email and Google
 
 #### Scenario: Methods can't be read again
-- **WHEN** reading the sign-in methods from the server fails as the user taps Delete account
+- **WHEN** reading the sign-in methods from the server fails, or takes more than two seconds,
+  as the user taps Delete account
 - **THEN** the confirmation names the methods the device already knows
+
+#### Scenario: No sign-in method known
+- **WHEN** the session has just ended, so no sign-in method can be read, as the user taps
+  Delete account
+- **THEN** no confirmation shows
+
+#### Scenario: Device in a language the app doesn't have
+- **WHEN** the app's language follows the device, the device is in French, and a user whose
+  account signs in with every method taps Delete account
+- **THEN** the confirmation, the method names and the list joining them are all in English
 
 #### Scenario: Confirmation in Traditional Chinese
 - **WHEN** the app's language is Traditional Chinese and a user whose account signs in with
@@ -169,12 +182,15 @@ and then handle each provider linked to the account, whichever method this sessi
 with: Apple first, then Google. Only then SHALL it call the `deleteAccount` function. The
 providers' sheets SHALL appear over the deleting screen.
 
-- **Apple:** the app SHALL show Apple's sign-in sheet. When the Apple ID it returns is the one
-  linked to the account, the app SHALL revoke Medal Wall's Apple tokens.
+- **Apple:** the app SHALL show Apple's sign-in sheet and revoke the Apple tokens it returns.
+  Apple SHALL count as disconnected only when that Apple ID is the one linked to the account.
 - **Google:** the app SHALL use the Google sign-in saved on the device when it is the Google
   account linked to the account; otherwise it SHALL show Google's sign-in sheet, suggesting the
-  linked account's email. When the Google account is the linked one, the app SHALL disconnect
-  Medal Wall from it.
+  linked account's email. The app SHALL disconnect Medal Wall from the Google account signed in
+  that way. Google SHALL count as disconnected only when that account is the linked one.
+
+Finishing a sheet with an account other than the linked one connects that account to Medal
+Wall, so it is disconnected again, and nothing is left connected to it.
 
 Disconnecting SHALL be best effort: a closed sheet, a different Apple ID or Google account, or
 a failed revoke or disconnect SHALL leave that provider connected, SHALL NOT stop the other
@@ -215,8 +231,10 @@ with an email link SHALL see no sheet.
 - **THEN** Apple is not revoked, Google is still handled, and the account is deleted
 
 #### Scenario: A different account chosen
-- **WHEN** the user picks an Apple ID or Google account other than the one linked
-- **THEN** that provider is not disconnected, and the account is deleted
+- **WHEN** the user finishes Apple's or Google's sheet with an Apple ID or Google account other
+  than the one linked
+- **THEN** Medal Wall is disconnected from the account picked as well, the linked provider
+  counts as still connected, and the account is deleted
 
 #### Scenario: Revoke or disconnect fails
 - **WHEN** revoking Apple or disconnecting Google fails, including when it would need a more

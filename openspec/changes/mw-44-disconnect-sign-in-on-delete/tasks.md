@@ -70,16 +70,16 @@
 ## 7. Verify
 
 - [x] 7.1 Build, then run the full app test suite
-- [ ] 7.2 The user confirms the Firebase console's Apple provider has its Services ID, Apple
+- [x] 7.2 The user confirms the Firebase console's Apple provider has its Services ID, Apple
       Team ID, Key ID and private key
-- [ ] 7.3 On a device, delete test accounts and check the acceptance criteria: Apple confirmed
+- [x] 7.3 On a device, delete test accounts and check the acceptance criteria: Apple confirmed
       (Medal Wall gone from the Apple ID; signing in again makes an empty account and Apple asks
       to share the name and email); Google with a saved sign-in (no sheet) and without one
       (sheet with the hint); Apple and Google both linked on an account signed in with an email
       link; Apple's sheet closed, a different Google account picked, each still deleting with
       the right notice; email only (no sheet, no notice); offline (no sheet); revoking on a
       session signed in long ago
-- [ ] 7.4 On a device, check the notice's Settings path to Sign in with Apple in English and
+- [x] 7.4 On a device, check the notice's Settings path to Sign in with Apple in English and
       Traditional Chinese, and fix the strings if they differ
 
 ## 8. Archive

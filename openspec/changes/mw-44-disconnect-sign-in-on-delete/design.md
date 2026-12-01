@@ -48,17 +48,20 @@ Firebase: `FirebaseAuthService` maps `providerData`'s provider IDs to it through
 `AuthProviderID` (`.email`, `.apple`, `.google`), and ignores other providers.
 
 `AuthService.signInMethods() async -> [SignInMethod]` reloads the current user and returns its
-methods in enum order; when the reload fails it returns what `providerData` already holds, so
-being offline still shows a confirmation and the connection check after Delete reports it.
+methods in enum order. When the reload fails, or takes more than two seconds, it returns what
+`providerData` already holds, so being offline or on a slow connection still shows a
+confirmation promptly, and the connection check after Delete reports being offline. A reload
+still running then finishes in the background. The limit is `FirebaseAuthService.wait(atMost:for:)`,
+unit-tested with a stand-in for the reload, since the reload itself needs Firebase.
 
 ### The confirmation
 `DeletePrompt.account` becomes `.account(methods: [SignInMethod])`. Its message is three or four
 paragraphs, worded in the spec:
 
 1. "You sign in with %@." on its own line, then what is deleted and what stays. The names are
-   joined with `ListFormatStyle` (`.list(type: .and)`) in the app's language
-   (`AppLanguage.resolvedLocale(from:)`), not the device's, as `.appLocalized` resolves
-   strings.
+   joined with `ListFormatStyle` (`.list(type: .and)`) in `AppLanguage.formattingLocale()`:
+   the language of the localization the strings came from, with the device's region. A device
+   in a language the app doesn't have gets English sentences, so its list is English too.
 2. Only when Apple or Google is in `methods`: one of three strings (Apple only, Google only,
    both). They are whole sentences rather than a sentence with the names inserted, because
    "asks" and "may ask" and "it" and "them" differ, and zh-TW words them differently again.
@@ -67,7 +70,9 @@ paragraphs, worded in the spec:
 Tapping Delete account in Settings calls `SettingsViewModel.loadDeletePrompt(userManager:)`,
 which asks `UserManager` for the methods and sets `deletePrompt`. `SettingsView` presents the
 alert from that optional (`.alert(item:)`, so `DeletePrompt` is `Identifiable`), so it always
-shows the methods just read. Taps while the methods load are ignored.
+shows the methods just read. Taps while the methods load are ignored. No method known means
+the session has just ended and the login screen is about to replace Settings, so nothing
+shows.
 
 ### Disconnecting each provider
 `AuthService` gains two calls that never throw and report whether the provider was
@@ -76,16 +81,18 @@ In `FirebaseAuthService` they are `@MainActor`, like `requestAppleCredential`, s
 sheets are UIKit.
 
 - `disconnectApple(presenting:) async -> Bool`: an `ASAuthorizationAppleIDProvider` request
-  with no scopes and no nonce, through `AppleSignInDelegate`. When the credential's `user`
-  equals the `apple.com` entry's `uid`, its `authorizationCode` (UTF-8) goes to
-  `Auth.auth().revokeToken(withAuthorizationCode:)`. A closed sheet, a different Apple ID, a
-  missing code or a thrown error returns false.
+  with no scopes and no nonce, through `AppleSignInDelegate`. Its `authorizationCode` (UTF-8)
+  goes to `Auth.auth().revokeToken(withAuthorizationCode:)` whichever Apple ID the phone used,
+  since finishing the sheet connects that Apple ID to Medal Wall. It returns true only when the
+  revoke succeeded and the credential's `user` equals the `apple.com` entry's `uid`. A closed
+  sheet or a missing code returns false.
 - `disconnectGoogle(presenting:) async -> Bool`: `GIDSignIn.sharedInstance.restorePreviousSignIn()`;
   when it gives no user, or one whose `userID` isn't the `google.com` entry's `uid`,
   `signIn(withPresenting:hint:)` from the window's root view controller, with the linked email
-  as the hint. When the user is the linked one, `disconnect()`. When the sheet signed in a
-  different account, that account is signed out of GoogleSignIn again, so it isn't left on the
-  phone. Anything else returns false.
+  as the hint. Then `disconnect()` for whichever account is signed in: a different account
+  picked in the sheet loses the access it just granted. It returns true only when that account
+  is the linked one and the disconnect succeeded. A failed disconnect signs out of
+  GoogleSignIn, so no account is left on the phone; a closed sheet returns false.
 
 ### `UserManager` runs the whole deletion
 `deleteAccount(disconnecting methods: [SignInMethod], presenting window: UIWindow?) async throws`:
@@ -157,6 +164,11 @@ only on a device, and are checked there.
   → the check refuses it and the notice tells the user where to remove Medal Wall.
 - [Apple's sheet reads like signing in, which may surprise someone deleting] → the confirmation
   says just before it that Apple asks to confirm it's them, and that closing it is fine.
+- [The account picked in a sheet is another of the user's own Medal Wall accounts] → it is
+  disconnected too; that account keeps working, and its next Apple or Google sign-in asks for
+  permission again.
+- [Firebase refuses to revoke a code for an Apple ID that isn't the linked one] → that Apple ID
+  stays connected, no worse than not trying; the notice still names Apple.
 - [Without a saved Google sign-in, iOS first asks "“Medal Wall” Wants to Use “google.com” to
   Sign In", wording the app can't change] → the confirmation says Google may ask the user to
   confirm it's them; Cancel there skips Google like any closed sheet.

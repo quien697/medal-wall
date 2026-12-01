@@ -9,7 +9,7 @@ themselves.
 ## What Changes
 
 - The "Delete account?" confirmation names the account's sign-in methods ("You sign in with
-  email, Apple and Google."). When Apple or Google is linked, it says they may ask the user to
+  email, Apple, and Google."). When Apple or Google is linked, it says they may ask the user to
   confirm it's them, to disconnect Medal Wall, and that closing them still deletes the account.
   The methods are read again from the server when the user taps Delete account, so one linked
   on another phone is named.
