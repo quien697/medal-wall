@@ -9,40 +9,41 @@
 
 ## 1. Sign-in methods
 
-- [ ] 1.1 Test, then add `SignInMethod` (`email`, `apple`, `google`, in that order) with its
-      mapping from `password`, `apple.com` and `google.com` (other providers ignored, result in
-      enum order) and its display names
-- [ ] 1.2 Add `signInMethods()` to `AuthService`: in `FirebaseAuthService`, reload the current
+- [x] 1.1 Test, then add `SignInMethod` (`email`, `apple`, `google`, in that order) with its
+      display names, and its mapping in `FirebaseAuthService` from FirebaseAuth's
+      `AuthProviderID` `.email`, `.apple` and `.google` (other providers ignored, result in enum
+      order)
+- [x] 1.2 Add `signInMethods()` to `AuthService`: in `FirebaseAuthService`, reload the current
       user and map `providerData`, falling back to the cached `providerData` when the reload
       fails; in `StubAuthService`, a scripted result
 
 ## 2. The confirmation
 
-- [ ] 2.1 Test `DeletePrompt.account(methods:)`'s message for email only, Apple only, Google
+- [x] 2.1 Test `DeletePrompt.account(methods:)`'s message for email only, Apple only, Google
       only, Apple and Google, and every method: the "You sign in with" line joined in the app's
       language, the right Apple/Google paragraph or none, and "This can't be undone." last.
       Then implement it
-- [ ] 2.2 Test `SettingsViewModel`: `loadDeletePrompt(userManager:)` sets `deletePrompt` with
-      the methods `UserManager` returns, and `deleteAccount(userManager:)` passes those methods
-      on. Then implement it, with `UserManager.signInMethods()` passing through to the auth
-      service
-- [ ] 2.3 In `SettingsView`, load the prompt when Delete account is tapped (ignoring taps while
+- [x] 2.2 Test `SettingsViewModel`: `loadDeletePrompt(userManager:)` sets `deletePrompt` with
+      the methods `UserManager` returns, and `deleteAccount(confirmed:userManager:)` passes
+      the confirmed prompt's methods on. Then implement it, with `UserManager.signInMethods()`
+      passing through to the auth service
+- [x] 2.3 In `SettingsView`, load the prompt when Delete account is tapped (ignoring taps while
       it loads) and present the alert from `deletePrompt` with `.alert(item:)`; previews
 
 ## 3. Disconnecting
 
-- [ ] 3.1 Add `disconnectApple(presenting:)` and `disconnectGoogle(presenting:)` to
+- [x] 3.1 Add `disconnectApple(presenting:)` and `disconnectGoogle(presenting:)` to
       `AuthService`, returning whether the provider was disconnected and never throwing; in
       `StubAuthService`, scripted results and a record of the calls in order
-- [ ] 3.2 Implement `FirebaseAuthService.disconnectApple(presenting:)`: Apple's sheet with no
+- [x] 3.2 Implement `FirebaseAuthService.disconnectApple(presenting:)`: Apple's sheet with no
       scopes, the linked-Apple-ID check, and `Auth.auth().revokeToken(withAuthorizationCode:)`
-- [ ] 3.3 Implement `FirebaseAuthService.disconnectGoogle(presenting:)`: the saved sign-in, or
+- [x] 3.3 Implement `FirebaseAuthService.disconnectGoogle(presenting:)`: the saved sign-in, or
       the sheet with the linked email as the hint; the linked-account check; `disconnect()`;
       signing a different account out of GoogleSignIn again
 
 ## 4. UserManager
 
-- [ ] 4.1 Test `deleteAccount(disconnecting:presenting:)`: offline throws
+- [x] 4.1 Test `deleteAccount(disconnecting:presenting:)`: offline throws
       `noInternetConnection` with no disconnect call; `isDeletingAccount` is set before the
       first disconnect; Apple goes before Google, both before the function; only the methods
       passed are disconnected, and none for email only; a provider returning false, or a nil
@@ -53,22 +54,22 @@
 
 ## 5. The still-connected notice
 
-- [ ] 5.1 Test, then add `StillConnectedNotice` with its title and its Apple, Google and
+- [x] 5.1 Test, then add `StillConnectedNotice` with its title and its Apple, Google and
       both-providers messages, and nil for no providers
-- [ ] 5.2 Test `LoginViewModel` holding the notice handed over from `UserManager`, then show it
+- [x] 5.2 Test `LoginViewModel` holding the notice handed over from `UserManager`, then show it
       in `LoginView` with `.onChange(of:initial:)`, resetting `userManager.stillConnected`, and
       `.alert(item:)` with OK; previews
 
 ## 6. Project and strings
 
-- [ ] 6.1 Add every new app file the tests compile to the test target's `membershipExceptions`
+- [x] 6.1 Add every new app file the tests compile to the test target's `membershipExceptions`
       list in `project.pbxproj`
-- [ ] 6.2 Add zh-TW for every new string (design.md's table) to `Localizable.xcstrings`, with a
+- [x] 6.2 Add zh-TW for every new string (design.md's table) to `Localizable.xcstrings`, with a
       "…zh-TW strings ship translated" test in `StringCatalogTests`
 
 ## 7. Verify
 
-- [ ] 7.1 Build, then run the full app test suite
+- [x] 7.1 Build, then run the full app test suite
 - [ ] 7.2 The user confirms the Firebase console's Apple provider has its Services ID, Apple
       Team ID, Key ID and private key
 - [ ] 7.3 On a device, delete test accounts and check the acceptance criteria: Apple confirmed
@@ -78,8 +79,8 @@
       link; Apple's sheet closed, a different Google account picked, each still deleting with
       the right notice; email only (no sheet, no notice); offline (no sheet); revoking on a
       session signed in long ago
-- [ ] 7.4 On a device, check the notice's Settings path and Google's "Linked apps" label in
-      English and Traditional Chinese, and fix the strings if they differ
+- [ ] 7.4 On a device, check the notice's Settings path to Sign in with Apple in English and
+      Traditional Chinese, and fix the strings if they differ
 
 ## 8. Archive
 

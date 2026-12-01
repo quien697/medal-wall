@@ -5,10 +5,11 @@ A signed-in user SHALL be able to delete their account from Settings. Tapping De
 SHALL read the account's sign-in methods again from the server, using the methods the device
 already knows when that fails, and SHALL then ask for confirmation with the title "Delete
 account?". The message's first paragraph SHALL name the methods on its own line, "You sign in
-with …", listing those linked among email, Apple and Google in that order, joined as a list in
-the app's language ("email, Apple and Google"), followed by "Your medals, photos and profile
-will be permanently deleted. Races you added stay for other runners." When Apple or Google is
-linked, the next paragraph SHALL say what follows, naming only the linked providers:
+with …", listing those linked among email, Apple and Google in that order, joined as iOS joins
+a list in the app's language and the device's region ("email, Apple and Google", with a comma
+before "and" in US English), followed by "Your medals, photos and profile will be permanently
+deleted. Races you added stay for other runners." When Apple or Google is linked, the next
+paragraph SHALL say what follows, naming only the linked providers:
 
 - Apple only: "Next, Apple asks you to confirm it's you, to disconnect Medal Wall. You can
   close it; your account is still deleted."
@@ -46,9 +47,9 @@ Cancel SHALL change nothing. Delete SHALL start the deletion (see Disconnect App
 #### Scenario: Account with every method
 - **WHEN** a user whose account signs in with an email link, Apple and Google taps Delete
   account
-- **THEN** the message starts "You sign in with email, Apple and Google." and says "Next, Apple
-  and Google may ask you to confirm it's you, to disconnect Medal Wall. You can close them;
-  your account is still deleted."
+- **THEN** the message starts "You sign in with" and the three joined as one list, and says
+  "Next, Apple and Google may ask you to confirm it's you, to disconnect Medal Wall. You can
+  close them; your account is still deleted."
 
 #### Scenario: Method linked on another device
 - **WHEN** a user signed in on this phone with an email link, has since linked Google on
