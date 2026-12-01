@@ -57,13 +57,13 @@ nonisolated enum DeletePrompt: Hashable, Identifiable {
     }
   }
 
-  /// The account confirmation's paragraphs. The names are joined in the app's language, not the
-  /// device's, as `.appLocalized` picks the strings. The Apple and Google paragraphs are whole
+  /// The account confirmation's paragraphs. The names are joined in the language the strings
+  /// came from, with the device's region. The Apple and Google paragraphs are whole
   /// sentences, since "asks" and "may ask", "it" and "them" differ, and zh-TW words them
   /// differently again.
   private static func accountMessage(methods: [SignInMethod]) -> String {
     let names = methods.map(\.name)
-      .formatted(.list(type: .and).locale(AppLanguage.resolvedLocale()))
+      .formatted(.list(type: .and).locale(AppLanguage.formattingLocale()))
     var paragraphs = [
       [
         String.appLocalized("You sign in with \(names)."),

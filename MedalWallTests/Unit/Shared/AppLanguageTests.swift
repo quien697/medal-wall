@@ -112,4 +112,30 @@ struct AppLanguageTests {
 
     #expect(AppLanguage.stored(in: defaults) == .system)
   }
+
+  // MARK: - formattingLocale
+  private let methodNames = ["email", "Apple", "Google"]
+
+  @Test("a device language the app doesn't have formats in English, the strings' language")
+  func testUnsupportedDeviceLanguageFormatsInEnglish() {
+    let locale = AppLanguage.formattingLocale(forPreference: "fr_FR", region: Locale.Region("FR"))
+
+    #expect(methodNames.formatted(.list(type: .and).locale(locale)) == "email, Apple, and Google")
+  }
+
+  @Test("English keeps the device's region, which decides the comma before \"and\"")
+  func testEnglishKeepsDeviceRegion() {
+    let locale = AppLanguage.formattingLocale(forPreference: "en_GB", region: Locale.Region("GB"))
+
+    #expect(methodNames.formatted(.list(type: .and).locale(locale)) == "email, Apple and Google")
+  }
+
+  @Test("Traditional Chinese formats in Traditional Chinese, whatever the device's region")
+  func testTraditionalChineseFormatsInChinese() {
+    let locale = AppLanguage.formattingLocale(forPreference: "zh-TW", region: Locale.Region("US"))
+
+    #expect(
+      ["電子郵件", "Apple", "Google"].formatted(.list(type: .and).locale(locale))
+        == "電子郵件、Apple和Google")
+  }
 }

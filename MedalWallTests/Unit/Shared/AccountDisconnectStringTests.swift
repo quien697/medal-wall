@@ -92,10 +92,10 @@ struct AccountDisconnectStringTests {
       "Next, Apple and Google may ask you to confirm it's you, to disconnect Medal Wall. You "
       + "can close them; your account is still deleted."
 
-    // iOS joins the list by the app's language and the device's region: "email, Apple and
-    // Google", or with a comma before "and" in US English.
+    // iOS joins the list in the strings' language with the device's region: "email, Apple, and
+    // Google", or without the comma before "and" in British English.
     let everyMethod = ["email", "Apple", "Google"]
-      .formatted(.list(type: .and).locale(AppLanguage.resolvedLocale()))
+      .formatted(.list(type: .and).locale(AppLanguage.formattingLocale()))
 
     #expect(
       DeletePrompt.account(methods: [.email, .apple, .google]).message

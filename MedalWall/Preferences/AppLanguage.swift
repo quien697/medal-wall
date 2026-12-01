@@ -50,6 +50,30 @@ nonisolated enum AppLanguage: String, CaseIterable {
     stored(in: defaults).resolvedLocale
   }
 
+  /// The locale for values formatted inside a sentence `.appLocalized` built, such as a list,
+  /// so they read in the sentence's language with the device's region.
+  static func formattingLocale(from defaults: UserDefaults = .standard) -> Locale {
+    formattingLocale(
+      forPreference: resolvedLocale(from: defaults).identifier, region: Locale.current.region)
+  }
+
+  /// The language comes from the localization `resolvedBundle` picks for `identifier`, not from
+  /// `identifier` itself: a device in a language the app doesn't have gets English sentences, so
+  /// its lists must be English too. A localization without a region takes `region`, which decides
+  /// details such as the comma before "and".
+  static func formattingLocale(forPreference identifier: String, region: Locale.Region?) -> Locale {
+    let localization =
+      Bundle.preferredLocalizations(
+        from: Bundle.main.localizations,
+        forPreferences: [identifier]
+      ).first ?? "en"
+    guard Locale.Language(identifier: localization).region == nil, let region else {
+      return Locale(identifier: localization)
+    }
+
+    return Locale(identifier: "\(localization)_\(region.identifier)")
+  }
+
   /// The bundle holding the localization table for the stored preference.
   ///
   /// `String(localized:locale:)` uses `locale` only for formatting interpolated values —
