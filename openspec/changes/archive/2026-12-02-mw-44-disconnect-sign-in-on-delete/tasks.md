@@ -78,7 +78,7 @@
 
 ## 8. Archive
 
-- [ ] 8.1 Ask the user before archiving. Then `openspec archive
+- [x] 8.1 Ask the user before archiving. Then `openspec archive
       mw-44-disconnect-sign-in-on-delete --yes`, add disconnecting Apple and Google to the
       `account-deletion` spec's Purpose, and `openspec validate --specs --strict`
 - [ ] 8.2 With the user's go-ahead, update MW-44's Jira description to the final wording
