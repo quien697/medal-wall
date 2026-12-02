@@ -21,8 +21,9 @@ themselves.
 - When the login screen appears, an alert names each provider still connected and where the
   user removes Medal Wall: Settings › your name › Sign in with Apple, or myaccount.google.com
   › Linked apps › Medal Wall.
-- The connection is checked before any sheet. A failed server deletion behaves as before; the
-  disconnects that succeeded stay done, and deleting again shows the sheets again.
+- The connection is checked before any sheet, and again before the server deletion. A failed
+  server deletion behaves as before; the disconnects that succeeded stay done, and deleting
+  again shows the sheets again.
 - New strings ship with zh-TW.
 
 ## Capabilities
@@ -36,7 +37,7 @@ None.
 - `account-deletion`: the confirmation says Apple or Google may ask the user to confirm it's
   them; Delete reads the sign-in methods and disconnects Apple and Google before the server
   deletion; the login screen tells the user what is still connected; the connection is checked
-  before any sheet.
+  before any sheet and again before the server deletion.
 
 ## Impact
 

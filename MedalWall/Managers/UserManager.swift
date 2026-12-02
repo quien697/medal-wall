@@ -120,8 +120,10 @@ final class UserManager {
   /// Deletes the signed-in account on the server, then signs out. Fails at once when offline,
   /// before any sheet. The account's sign-in methods are read again under the deleting screen,
   /// then Apple, then Google, when linked, are disconnected, with their sheets over the deleting
-  /// screen: Firebase can only revoke for an account that still exists. Each is best effort, and one left connected goes in `stillConnected` once the
-  /// deletion is done. Any other failure leaves the user signed in and throws
+  /// screen: Firebase can only revoke for an account that still exists. Each is best effort,
+  /// and one left connected goes in `stillConnected` once the deletion is done. A connection
+  /// lost during the sheets fails the same way, before the server is asked, so the user isn't
+  /// told data may be gone. Any other failure leaves the user signed in and throws
   /// `accountDeleteFailed`, unless the session check after it finds the account already gone,
   /// as when the server deleted it but its reply was lost; that counts as done and reports
   /// nothing.
@@ -135,6 +137,10 @@ final class UserManager {
       if await !disconnect(provider, presenting: window) {
         leftConnected.append(provider)
       }
+    }
+    guard await networkMonitor.isConnected() else {
+      isDeletingAccount = false
+      throw AppError.noInternetConnection
     }
     do {
       try await accountDeletionService.deleteAccount()

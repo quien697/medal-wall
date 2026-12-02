@@ -47,6 +47,8 @@ final class StubAuthService: AuthService {
   private(set) var signOutCount = 0
   /// The providers asked to disconnect, in order.
   private(set) var disconnectCalls: [SignInMethod] = []
+  /// The windows those disconnects were asked to present over, in the same order.
+  private(set) var disconnectWindows: [UIWindow] = []
 
   // MARK: - Init
   init(
@@ -108,11 +110,11 @@ final class StubAuthService: AuthService {
   }
 
   func disconnectApple(presenting window: UIWindow) async -> Bool {
-    await recordDisconnect(.apple)
+    await recordDisconnect(.apple, presenting: window)
   }
 
   func disconnectGoogle(presenting window: UIWindow) async -> Bool {
-    await recordDisconnect(.google)
+    await recordDisconnect(.google, presenting: window)
   }
 
   // MARK: - Recording
@@ -145,10 +147,13 @@ final class StubAuthService: AuthService {
     return methods
   }
 
-  /// Records a disconnect, runs `whileDisconnecting` and returns the scripted result, on the
-  /// main actor for the same reason as `recordEmailLinkSignIn`.
-  private func recordDisconnect(_ provider: SignInMethod) async -> Bool {
+  /// Records a disconnect and its window, runs `whileDisconnecting` and returns the scripted
+  /// result, on the main actor for the same reason as `recordEmailLinkSignIn`.
+  private func recordDisconnect(_ provider: SignInMethod, presenting window: UIWindow) async
+    -> Bool
+  {
     disconnectCalls.append(provider)
+    disconnectWindows.append(window)
     await whileDisconnecting?(provider)
     return provider == .apple ? disconnectsApple : disconnectsGoogle
   }

@@ -21,7 +21,7 @@
 - [x] 2.1 Test `DeletePrompt.account`'s message: what is deleted and what stays, the Apple and
       Google paragraph, then "This can't be undone.", each its own paragraph. Then implement it
 - [x] 2.2 Test that `SettingsViewModel.deleteAccount(userManager:)` hands `UserManager` the
-      window the sheets present over. Then implement it
+      window the sheets present over, the same window it was given. Then implement it
 
 ## 3. Disconnecting
 
@@ -37,7 +37,8 @@
 ## 4. UserManager
 
 - [x] 4.1 Test `deleteAccount(presenting:)`: offline throws `noInternetConnection` with no
-      disconnect call; `isDeletingAccount` is set before the sign-in methods are read, and
+      disconnect call, and a connection lost during the disconnects throws it with no function
+      call, nothing in `stillConnected` and the user still signed in; `isDeletingAccount` is set before the sign-in methods are read, and
       they are read before the first disconnect; Apple goes before Google, both before the
       function; only the methods read are disconnected, and none for email only; a provider
       returning false, or a nil window, ends up in `stillConnected` and the deletion still

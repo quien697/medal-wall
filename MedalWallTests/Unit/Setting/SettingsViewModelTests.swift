@@ -63,6 +63,7 @@ struct SettingsViewModelTests {
     await viewModel.deleteAccount(userManager: manager)
 
     #expect(authService.disconnectCalls == [.apple])
+    #expect(authService.disconnectWindows.first === window)
     #expect(deletionService.deleteCount == 1)
     #expect(viewModel.error == nil)
   }

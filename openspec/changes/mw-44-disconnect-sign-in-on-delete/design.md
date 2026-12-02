@@ -91,7 +91,11 @@ sheets are UIKit.
 4. when the methods have Apple, `disconnectApple`; then when they have Google,
    `disconnectGoogle`. Each provider that returns false, or that can't be tried because
    `window` is nil, joins a local still-connected list;
-5. calls `AccountDeletionService.deleteAccount()`, then signs out, and only then sets
+5. checks the connection again, and when it is gone clears `isDeletingAccount` and throws
+   `AppError.noInternetConnection`: offline, the function call fails without reaching the
+   server, and the session check after it can't tell that from a lost reply, so the user would
+   be told data may be gone when none is;
+6. calls `AccountDeletionService.deleteAccount()`, then signs out, and only then sets
    `stillConnected` to the list.
 
 `SettingsViewModel.deleteAccount(userManager:)` passes the key window, found as

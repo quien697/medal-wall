@@ -88,9 +88,11 @@ load the profile, and it SHALL create a missing profile only for an account that
   or the deletion fails
 
 ### Requirement: Deletion Failure and Retry
-Every deletion attempt SHALL check the connection before any sheet is shown and before the
-function is called, and when offline SHALL show `AppError.noInternetConnection`, show no sheet
-and delete nothing.
+Every deletion attempt SHALL check the connection before any sheet is shown, and when offline
+SHALL show `AppError.noInternetConnection`, show no sheet and delete nothing. It SHALL check
+again after the sheets, before the function is called, and when the connection is gone SHALL
+show `AppError.noInternetConnection` without calling the function: the user stays signed in, a
+provider disconnected meanwhile stays disconnected, and no still-connected alert shows.
 When the function fails, the user SHALL stay signed in and the system SHALL show
 `AppError.accountDeleteFailed`, titled "Account Delete Failed": "We couldn't finish deleting
 your account. Some of your data may already be deleted." with the guidance "Please tap Delete
@@ -103,6 +105,11 @@ again SHALL handle the linked providers again and finish the deletion.
 - **WHEN** the user confirms the deletion while the device has no connection
 - **THEN** `AppError.noInternetConnection` is shown, no sheet is shown, the function is not
   called, and nothing is deleted
+
+#### Scenario: Connection lost during the sheets
+- **WHEN** the connection drops while Apple's or Google's sheet is open
+- **THEN** `AppError.noInternetConnection` is shown, the function is not called, the user stays
+  signed in, and no still-connected alert shows
 
 #### Scenario: The function fails partway
 - **WHEN** the function deletes the user's documents but fails to delete their Storage files

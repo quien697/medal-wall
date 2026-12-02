@@ -69,6 +69,25 @@ struct UserManagerDeleteAccountTests {
     #expect(!manager.isDeletingAccount)
   }
 
+  @Test("a connection lost during the sheets says there's no connection and deletes nothing")
+  func testConnectionLostDuringSheets() async {
+    let authService = StubAuthService(signInMethods: [.apple])
+    let deletionService = StubAccountDeletionService()
+    let networkMonitor = StubNetworkMonitor()
+    let manager = await makeSignedInManager(
+      authService: authService, deletionService: deletionService, networkMonitor: networkMonitor)
+    authService.whileDisconnecting = { _ in networkMonitor.isConnectedNow = false }
+
+    await #expect(throws: AppError.noInternetConnection) {
+      try await manager.deleteAccount(presenting: window)
+    }
+
+    #expect(deletionService.deleteCount == 0)
+    #expect(authService.signOutCount == 0)
+    #expect(!manager.isDeletingAccount)
+    #expect(manager.stillConnected.isEmpty)
+  }
+
   // MARK: - Deleting screen
   @Test("the deleting screen covers the app while the account is deleted")
   func testDeletingScreenDuringDeletion() async throws {
