@@ -103,36 +103,4 @@ struct FirebaseAuthServiceTests {
   func testNoProvidersHaveNoMethods() {
     #expect(FirebaseAuthService.signInMethods(providerIDs: []).isEmpty)
   }
-
-  // MARK: - Time limit
-  @Test("a slow reload is waited for no longer than the time limit")
-  func testSlowWorkStopsBeingWaitedFor() async {
-    let start = ContinuousClock.now
-
-    await FirebaseAuthService.wait(atMost: .milliseconds(100)) {
-      try? await Task.sleep(for: .seconds(10))
-    }
-
-    #expect(ContinuousClock.now - start < .seconds(5))
-  }
-
-  @Test("a quick reload is waited for until it finishes")
-  func testQuickWorkIsWaitedFor() async {
-    let flag = Flag()
-
-    await FirebaseAuthService.wait(atMost: .seconds(10)) {
-      await flag.set()
-    }
-
-    #expect(await flag.isSet)
-  }
-}
-
-/// Whether work handed to `FirebaseAuthService.wait(atMost:for:)` ran to the end.
-private actor Flag {
-  private(set) var isSet = false
-
-  func set() {
-    isSet = true
-  }
 }

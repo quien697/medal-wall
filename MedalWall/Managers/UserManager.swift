@@ -117,25 +117,19 @@ final class UserManager {
     try authService.signOut()
   }
 
-  /// The signed-in account's sign-in methods, read again from the server.
-  func signInMethods() async -> [SignInMethod] {
-    await authService.signInMethods()
-  }
-
   /// Deletes the signed-in account on the server, then signs out. Fails at once when offline,
-  /// before any sheet. Apple, then Google, when among `methods`, are disconnected first, with
-  /// their sheets over the deleting screen: Firebase can only revoke for an account that still
-  /// exists. Each is best effort, and one left connected goes in `stillConnected` once the
+  /// before any sheet. The account's sign-in methods are read again under the deleting screen,
+  /// then Apple, then Google, when linked, are disconnected, with their sheets over the deleting
+  /// screen: Firebase can only revoke for an account that still exists. Each is best effort, and one left connected goes in `stillConnected` once the
   /// deletion is done. Any other failure leaves the user signed in and throws
   /// `accountDeleteFailed`, unless the session check after it finds the account already gone,
   /// as when the server deleted it but its reply was lost; that counts as done and reports
   /// nothing.
-  func deleteAccount(disconnecting methods: [SignInMethod], presenting window: UIWindow?)
-    async throws
-  {
+  func deleteAccount(presenting window: UIWindow?) async throws {
     guard await networkMonitor.isConnected() else { throw AppError.noInternetConnection }
 
     isDeletingAccount = true
+    let methods = await authService.signInMethods()
     var leftConnected: [SignInMethod] = []
     for provider in [SignInMethod.apple, .google] where methods.contains(provider) {
       if await !disconnect(provider, presenting: window) {

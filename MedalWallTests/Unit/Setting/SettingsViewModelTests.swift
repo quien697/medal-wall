@@ -51,42 +51,16 @@ struct SettingsViewModelTests {
     return SettingsViewModel(presentingWindow: { window })
   }
 
-  // MARK: - Confirmation
-  @Test("the delete confirmation names the account's sign-in methods")
-  func testConfirmationNamesSignInMethods() async {
-    let authService = StubAuthService(signInMethods: [.email, .apple])
-    let manager = await makeSignedInManager(
-      authService: authService, deletionService: StubAccountDeletionService())
-    let viewModel = makeViewModel()
-
-    await viewModel.loadDeletePrompt(userManager: manager)
-
-    #expect(viewModel.deletePrompt == .account(methods: [.email, .apple]))
-  }
-
-  @Test("no confirmation shows when no sign-in method is known, as when the session just ended")
-  func testNoMethodsShowsNoConfirmation() async {
-    let authService = StubAuthService(signInMethods: [])
-    let manager = await makeSignedInManager(
-      authService: authService, deletionService: StubAccountDeletionService())
-    let viewModel = makeViewModel()
-
-    await viewModel.loadDeletePrompt(userManager: manager)
-
-    #expect(viewModel.deletePrompt == nil)
-  }
-
   // MARK: - Deleting
-  @Test("deleting disconnects the methods the confirmation named, deletes, and shows nothing")
+  @Test("deleting shows the sheets over the app's window, deletes, and shows nothing")
   func testDeletingDisconnectsAndDeletes() async {
-    let authService = StubAuthService()
+    let authService = StubAuthService(signInMethods: [.email, .apple])
     let deletionService = StubAccountDeletionService()
     let manager = await makeSignedInManager(
       authService: authService, deletionService: deletionService)
     let viewModel = makeViewModel()
 
-    await viewModel.deleteAccount(
-      confirmed: .account(methods: [.email, .apple]), userManager: manager)
+    await viewModel.deleteAccount(userManager: manager)
 
     #expect(authService.disconnectCalls == [.apple])
     #expect(deletionService.deleteCount == 1)
@@ -103,7 +77,7 @@ struct SettingsViewModelTests {
       deletionService: deletionService, networkMonitor: networkMonitor)
     let viewModel = makeViewModel()
 
-    await viewModel.deleteAccount(confirmed: .account(methods: [.email]), userManager: manager)
+    await viewModel.deleteAccount(userManager: manager)
 
     #expect(viewModel.error == .noInternetConnection)
     #expect(deletionService.deleteCount == 0)
@@ -115,7 +89,7 @@ struct SettingsViewModelTests {
     let manager = await makeSignedInManager(deletionService: deletionService)
     let viewModel = makeViewModel()
 
-    await viewModel.deleteAccount(confirmed: .account(methods: [.email]), userManager: manager)
+    await viewModel.deleteAccount(userManager: manager)
 
     #expect(viewModel.error == .accountDeleteFailed)
   }

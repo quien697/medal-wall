@@ -288,36 +288,12 @@ final class FirebaseAuthService: AuthService {
   }
 
   // MARK: - Functions -> Account deletion
-  /// How long reading the sign-in methods waits for the server, so a slow connection can't hold
-  /// the delete confirmation back for a request's whole timeout.
-  private static let reloadTimeLimit: Duration = .seconds(2)
-
   /// Reloads the signed-in user, so a method linked on another device or the web shows, and
-  /// returns its methods. Offline, or when the reload takes longer than `reloadTimeLimit`, the
-  /// methods already known are used.
+  /// returns its methods. When the reload fails, the methods already known are used.
   func signInMethods() async -> [SignInMethod] {
-    await Self.wait(atMost: Self.reloadTimeLimit) {
-      try? await Auth.auth().currentUser?.reload()
-    }
+    try? await Auth.auth().currentUser?.reload()
     let providerIDs = Auth.auth().currentUser?.providerData.map(\.providerID) ?? []
     return Self.signInMethods(providerIDs: providerIDs)
-  }
-
-  /// Waits for `work`, but no longer than `timeout`; work still running then carries on in the
-  /// background.
-  static func wait(atMost timeout: Duration, for work: @escaping @Sendable () async -> Void) async {
-    let finished = AsyncStream<Void> { continuation in
-      let timer = Task {
-        try? await Task.sleep(for: timeout)
-        continuation.finish()
-      }
-      Task {
-        await work()
-        timer.cancel()
-        continuation.finish()
-      }
-    }
-    for await _ in finished {}
   }
 
   /// The methods behind an account's Firebase provider IDs, in `SignInMethod` order; providers

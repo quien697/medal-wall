@@ -800,16 +800,6 @@
         }
       }
     },
-    "email" : {
-      "localizations" : {
-        "zh-TW" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "電子郵件"
-          }
-        }
-      }
-    },
     "End Date" : {
       "localizations" : {
         "zh-TW" : {
@@ -1066,6 +1056,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "五馬達成"
+          }
+        }
+      }
+    },
+    "If you sign in with Apple or Google, it may ask you to confirm it's you, to disconnect Medal Wall. You can close it; your account is still deleted." : {
+      "localizations" : {
+        "zh-TW" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "若你使用 Apple 或 Google 登入，接下來可能會請你確認身分，以中斷與 Medal Wall 的連結。你可以關閉它，帳號仍會刪除。"
           }
         }
       }
@@ -1329,36 +1329,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新增"
-          }
-        }
-      }
-    },
-    "Next, Apple and Google may ask you to confirm it's you, to disconnect Medal Wall. You can close them; your account is still deleted." : {
-      "localizations" : {
-        "zh-TW" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "接下來 Apple 和 Google 可能會請你確認身分，以中斷與 Medal Wall 的連結。你可以關閉它們，帳號仍會刪除。"
-          }
-        }
-      }
-    },
-    "Next, Apple asks you to confirm it's you, to disconnect Medal Wall. You can close it; your account is still deleted." : {
-      "localizations" : {
-        "zh-TW" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "接下來 Apple 會請你確認身分，以中斷與 Medal Wall 的連結。你可以關閉它，帳號仍會刪除。"
-          }
-        }
-      }
-    },
-    "Next, Google may ask you to confirm it's you, to disconnect Medal Wall. You can close it; your account is still deleted." : {
-      "localizations" : {
-        "zh-TW" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "接下來 Google 可能會請你確認身分，以中斷與 Medal Wall 的連結。你可以關閉它，帳號仍會刪除。"
           }
         }
       }
@@ -2524,16 +2494,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你"
-          }
-        }
-      }
-    },
-    "You sign in with %@." : {
-      "localizations" : {
-        "zh-TW" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你使用%@登入。"
           }
         }
       }

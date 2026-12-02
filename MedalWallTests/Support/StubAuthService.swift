@@ -36,6 +36,8 @@ final class StubAuthService: AuthService {
   /// Whether disconnecting Apple, and Google, succeeds.
   private let disconnectsApple: Bool
   private let disconnectsGoogle: Bool
+  /// Runs while the sign-in methods are read, as if the test looked at the app meanwhile.
+  var whileReadingSignInMethods: (@MainActor () async -> Void)?
   /// Runs while a provider is being disconnected, as if the test looked at the app meanwhile.
   var whileDisconnecting: (@MainActor (SignInMethod) async -> Void)?
 
@@ -136,9 +138,11 @@ final class StubAuthService: AuthService {
     await whileSigningInWithEmailLink?()
   }
 
-  /// Reads `methods` on the main actor, for the same reason as `recordEmailLinkSignIn`.
-  private func currentMethods() -> [SignInMethod] {
-    methods
+  /// Runs `whileReadingSignInMethods` and reads `methods` on the main actor, for the same
+  /// reason as `recordEmailLinkSignIn`.
+  private func currentMethods() async -> [SignInMethod] {
+    await whileReadingSignInMethods?()
+    return methods
   }
 
   /// Records a disconnect, runs `whileDisconnecting` and returns the scripted result, on the

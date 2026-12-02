@@ -52,7 +52,7 @@ struct UserManagerDeleteAccountTests {
   // MARK: - Offline
   @Test("offline, deleting touches nothing, shows no sheet and says there's no connection")
   func testOfflineDeletesNothing() async {
-    let authService = StubAuthService()
+    let authService = StubAuthService(signInMethods: [.email, .apple, .google])
     let deletionService = StubAccountDeletionService()
     let networkMonitor = StubNetworkMonitor()
     networkMonitor.isConnectedNow = false
@@ -60,7 +60,7 @@ struct UserManagerDeleteAccountTests {
       authService: authService, deletionService: deletionService, networkMonitor: networkMonitor)
 
     await #expect(throws: AppError.noInternetConnection) {
-      try await manager.deleteAccount(disconnecting: [.email, .apple, .google], presenting: window)
+      try await manager.deleteAccount(presenting: window)
     }
 
     #expect(authService.disconnectCalls.isEmpty)
@@ -79,14 +79,29 @@ struct UserManagerDeleteAccountTests {
     var isDeletingWhileDeleting = false
     deletionService.whileDeleting = { isDeletingWhileDeleting = manager.isDeletingAccount }
 
-    try await manager.deleteAccount(disconnecting: [.email], presenting: window)
+    try await manager.deleteAccount(presenting: window)
 
     #expect(isDeletingWhileDeleting)
   }
 
+  @Test("the sign-in methods are read after Delete, with the deleting screen already up")
+  func testMethodsReadUnderDeletingScreen() async throws {
+    let authService = StubAuthService()
+    let manager = await makeSignedInManager(
+      authService: authService, deletionService: StubAccountDeletionService())
+    var isDeletingWhileReading = false
+    authService.whileReadingSignInMethods = {
+      isDeletingWhileReading = manager.isDeletingAccount
+    }
+
+    try await manager.deleteAccount(presenting: window)
+
+    #expect(isDeletingWhileReading)
+  }
+
   @Test("the deleting screen is up before the first sheet")
   func testDeletingScreenBeforeSheets() async throws {
-    let authService = StubAuthService()
+    let authService = StubAuthService(signInMethods: [.apple])
     let manager = await makeSignedInManager(
       authService: authService, deletionService: StubAccountDeletionService())
     var isDeletingWhileDisconnecting = false
@@ -94,7 +109,7 @@ struct UserManagerDeleteAccountTests {
       isDeletingWhileDisconnecting = manager.isDeletingAccount
     }
 
-    try await manager.deleteAccount(disconnecting: [.apple], presenting: window)
+    try await manager.deleteAccount(presenting: window)
 
     #expect(isDeletingWhileDisconnecting)
   }
@@ -102,31 +117,31 @@ struct UserManagerDeleteAccountTests {
   // MARK: - Disconnecting
   @Test("Apple is disconnected before Google, and both before the account is deleted")
   func testDisconnectOrder() async throws {
-    let authService = StubAuthService()
+    let authService = StubAuthService(signInMethods: [.email, .apple, .google])
     let deletionService = StubAccountDeletionService()
     let manager = await makeSignedInManager(
       authService: authService, deletionService: deletionService)
     var disconnectedBeforeDeleting: [SignInMethod] = []
     deletionService.whileDeleting = { disconnectedBeforeDeleting = authService.disconnectCalls }
 
-    try await manager.deleteAccount(disconnecting: [.email, .apple, .google], presenting: window)
+    try await manager.deleteAccount(presenting: window)
 
     #expect(disconnectedBeforeDeleting == [.apple, .google])
     #expect(manager.stillConnected.isEmpty)
   }
 
-  @Test("only the linked providers are disconnected, and none for an email-only account")
+  @Test("only the providers read as linked are disconnected, and none for an email-only account")
   func testOnlyLinkedProvidersDisconnect() async throws {
-    let emailAuthService = StubAuthService()
+    let emailAuthService = StubAuthService(signInMethods: [.email])
     let emailDeletion = StubAccountDeletionService()
     let emailManager = await makeSignedInManager(
       authService: emailAuthService, deletionService: emailDeletion)
-    let googleAuthService = StubAuthService()
+    let googleAuthService = StubAuthService(signInMethods: [.email, .google])
     let googleManager = await makeSignedInManager(
       authService: googleAuthService, deletionService: StubAccountDeletionService())
 
-    try await emailManager.deleteAccount(disconnecting: [.email], presenting: window)
-    try await googleManager.deleteAccount(disconnecting: [.google], presenting: window)
+    try await emailManager.deleteAccount(presenting: window)
+    try await googleManager.deleteAccount(presenting: window)
 
     #expect(emailAuthService.disconnectCalls.isEmpty)
     #expect(emailDeletion.deleteCount == 1)
@@ -135,14 +150,14 @@ struct UserManagerDeleteAccountTests {
 
   @Test("a provider left connected doesn't stop the deletion, and is named once signed out")
   func testProviderLeftConnected() async throws {
-    let authService = StubAuthService(disconnectsApple: false)
+    let authService = StubAuthService(signInMethods: [.apple, .google], disconnectsApple: false)
     let deletionService = StubAccountDeletionService()
     let manager = await makeSignedInManager(
       authService: authService, deletionService: deletionService)
     var stillConnectedWhileDeleting: [SignInMethod] = [.email]
     deletionService.whileDeleting = { stillConnectedWhileDeleting = manager.stillConnected }
 
-    try await manager.deleteAccount(disconnecting: [.apple, .google], presenting: window)
+    try await manager.deleteAccount(presenting: window)
 
     #expect(authService.disconnectCalls == [.apple, .google])
     #expect(deletionService.deleteCount == 1)
@@ -153,12 +168,12 @@ struct UserManagerDeleteAccountTests {
 
   @Test("with no window to show the sheets over, the providers stay connected")
   func testNoWindowLeavesProvidersConnected() async throws {
-    let authService = StubAuthService()
+    let authService = StubAuthService(signInMethods: [.apple, .google])
     let deletionService = StubAccountDeletionService()
     let manager = await makeSignedInManager(
       authService: authService, deletionService: deletionService)
 
-    try await manager.deleteAccount(disconnecting: [.apple, .google], presenting: nil)
+    try await manager.deleteAccount(presenting: nil)
 
     #expect(authService.disconnectCalls.isEmpty)
     #expect(deletionService.deleteCount == 1)
@@ -167,24 +182,15 @@ struct UserManagerDeleteAccountTests {
 
   @Test("signing in again clears what a deletion left connected")
   func testSignInClearsStillConnected() async throws {
-    let authService = StubAuthService(disconnectsGoogle: false)
+    let authService = StubAuthService(signInMethods: [.google], disconnectsGoogle: false)
     let manager = await makeSignedInManager(
       authService: authService, deletionService: StubAccountDeletionService())
-    try await manager.deleteAccount(disconnecting: [.google], presenting: window)
+    try await manager.deleteAccount(presenting: window)
     await authService.report(nil)
 
     await authService.report((uid: "uid-other", email: email))
 
     #expect(manager.stillConnected.isEmpty)
-  }
-
-  @Test("the account's sign-in methods come from the auth service")
-  func testSignInMethods() async {
-    let authService = StubAuthService(signInMethods: [.email, .google])
-    let manager = await makeSignedInManager(
-      authService: authService, deletionService: StubAccountDeletionService())
-
-    #expect(await manager.signInMethods() == [.email, .google])
   }
 
   // MARK: - Profile during deletion
@@ -203,7 +209,7 @@ struct UserManagerDeleteAccountTests {
       await networkMonitor.report(isConnected: true)
     }
 
-    try await manager.deleteAccount(disconnecting: [.email], presenting: window)
+    try await manager.deleteAccount(presenting: window)
 
     #expect(await repository.createdUsers.isEmpty)
   }
@@ -221,7 +227,7 @@ struct UserManagerDeleteAccountTests {
       await manager.validateSession()
     }
 
-    try await manager.deleteAccount(disconnecting: [.email], presenting: window)
+    try await manager.deleteAccount(presenting: window)
 
     #expect(await repository.createdUsers.isEmpty)
   }
@@ -234,7 +240,7 @@ struct UserManagerDeleteAccountTests {
     let manager = await makeSignedInManager(
       authService: authService, deletionService: deletionService)
 
-    try await manager.deleteAccount(disconnecting: [.email], presenting: window)
+    try await manager.deleteAccount(presenting: window)
 
     #expect(authService.signOutCount == 1)
     #expect(manager.isDeletingAccount)
@@ -246,13 +252,13 @@ struct UserManagerDeleteAccountTests {
   // MARK: - Failure
   @Test("a failed deletion keeps the user signed in, says so, and names nothing as connected")
   func testFailedDeletionKeepsUserSignedIn() async {
-    let authService = StubAuthService(disconnectsApple: false)
+    let authService = StubAuthService(signInMethods: [.apple], disconnectsApple: false)
     let deletionService = StubAccountDeletionService(outcome: .failure(.unknown))
     let manager = await makeSignedInManager(
       authService: authService, deletionService: deletionService)
 
     await #expect(throws: AppError.accountDeleteFailed) {
-      try await manager.deleteAccount(disconnecting: [.apple], presenting: window)
+      try await manager.deleteAccount(presenting: window)
     }
 
     #expect(authService.signOutCount == 0)
@@ -263,12 +269,13 @@ struct UserManagerDeleteAccountTests {
 
   @Test("a deletion whose reply was lost, with the account gone, still names what's connected")
   func testLostReplyWithAccountGoneReportsNothing() async throws {
-    let authService = StubAuthService(validationEndsSession: true, disconnectsApple: false)
+    let authService = StubAuthService(
+      validationEndsSession: true, signInMethods: [.apple], disconnectsApple: false)
     let deletionService = StubAccountDeletionService(outcome: .failure(.unknown))
     let manager = await makeSignedInManager(
       authService: authService, deletionService: deletionService)
 
-    try await manager.deleteAccount(disconnecting: [.apple], presenting: window)
+    try await manager.deleteAccount(presenting: window)
 
     #expect(manager.isDeletingAccount)
     #expect(manager.stillConnected == [.apple])

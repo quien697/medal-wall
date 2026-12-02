@@ -228,14 +228,8 @@ struct StringCatalogTests {
   @Test("The sign-in disconnect's zh-TW strings ship translated")
   func testSignInDisconnectKeysAreTranslated() {
     let keys = [
-      "email",
-      "You sign in with %@.",
-      "Next, Apple asks you to confirm it's you, to disconnect Medal Wall. You can close it; "
-        + "your account is still deleted.",
-      "Next, Google may ask you to confirm it's you, to disconnect Medal Wall. You can close "
-        + "it; your account is still deleted.",
-      "Next, Apple and Google may ask you to confirm it's you, to disconnect Medal Wall. You "
-        + "can close them; your account is still deleted.",
+      "If you sign in with Apple or Google, it may ask you to confirm it's you, to disconnect "
+        + "Medal Wall. You can close it; your account is still deleted.",
       "Medal Wall is still connected",
       "Your account is deleted, but Medal Wall is still connected to your Apple Account. To "
         + "remove it: Settings › your name › Sign in with Apple.",
