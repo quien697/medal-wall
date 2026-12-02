@@ -30,8 +30,9 @@ signed-in app to the login screen.
 - Deleting an account disconnects Medal Wall from every Apple ID and Google account linked to
   it, whichever method the session signed in with.
 - Disconnecting never stops the deletion and never adds a way to back out after Delete.
-- The user knows beforehand which sheets come, and afterwards which providers still list
-  Medal Wall and where to remove it.
+- The user knows beforehand that Apple or Google may show a sheet, and afterwards which
+  providers still list Medal Wall and where to remove it.
+- The confirmation shows at once, whatever the connection.
 
 **Non-Goals:**
 - Disconnecting Apple or Google from Settings without deleting the account.
@@ -42,37 +43,20 @@ signed-in app to the login screen.
 ## Decisions
 
 ### Sign-in methods
-A new `SignInMethod` enum, `email`, `apple`, `google` in that order (`CaseIterable`), with a
-display name each through `.appLocalized` ("email", "Apple", "Google"). It knows nothing of
-Firebase: `FirebaseAuthService` maps `providerData`'s provider IDs to it through FirebaseAuth's
-`AuthProviderID` (`.email`, `.apple`, `.google`), and ignores other providers.
+A new `SignInMethod` enum, `email`, `apple`, `google` in that order (`CaseIterable`). It knows
+nothing of Firebase: `FirebaseAuthService` maps `providerData`'s provider IDs to it through
+FirebaseAuth's `AuthProviderID` (`.email`, `.apple`, `.google`), and ignores other providers.
 
 `AuthService.signInMethods() async -> [SignInMethod]` reloads the current user and returns its
-methods in enum order. When the reload fails, or takes more than two seconds, it returns what
-`providerData` already holds, so being offline or on a slow connection still shows a
-confirmation promptly, and the connection check after Delete reports being offline. A reload
-still running then finishes in the background. The limit is `FirebaseAuthService.wait(atMost:for:)`,
-unit-tested with a stand-in for the reload, since the reload itself needs Firebase.
+methods in enum order. When the reload fails, it returns what `providerData` already holds.
 
 ### The confirmation
-`DeletePrompt.account` becomes `.account(methods: [SignInMethod])`. Its message is three or four
-paragraphs, worded in the spec:
-
-1. "You sign in with %@." on its own line, then what is deleted and what stays. The names are
-   joined with `ListFormatStyle` (`.list(type: .and)`) in `AppLanguage.formattingLocale()`:
-   the language of the localization the strings came from, with the device's region. A device
-   in a language the app doesn't have gets English sentences, so its list is English too.
-2. Only when Apple or Google is in `methods`: one of three strings (Apple only, Google only,
-   both). They are whole sentences rather than a sentence with the names inserted, because
-   "asks" and "may ask" and "it" and "them" differ, and zh-TW words them differently again.
-3. "This can't be undone."
-
-Tapping Delete account in Settings calls `SettingsViewModel.loadDeletePrompt(userManager:)`,
-which asks `UserManager` for the methods and sets `deletePrompt`. `SettingsView` presents the
-alert from that optional (`.alert(item:)`, so `DeletePrompt` is `Identifiable`), so it always
-shows the methods just read. Taps while the methods load are ignored. No method known means
-the session has just ended and the login screen is about to replace Settings, so nothing
-shows.
+`DeletePrompt.account` stays one case with one message for every account, so `SettingsView`
+presents it at once, as before, with nothing read from the server. The message gains a
+paragraph between what is deleted and "This can't be undone.": "If you sign in with Apple or
+Google, it may ask you to confirm it's you, to disconnect Medal Wall. You can close it; your
+account is still deleted." It starts with "If", so it reads as conditional to an account that
+signs in only with email.
 
 ### Disconnecting each provider
 `AuthService` gains two calls that never throw and report whether the provider was
@@ -95,22 +79,24 @@ sheets are UIKit.
   GoogleSignIn, so no account is left on the phone; a closed sheet returns false.
 
 ### `UserManager` runs the whole deletion
-`deleteAccount(disconnecting methods: [SignInMethod], presenting window: UIWindow?) async throws`:
+`deleteAccount(presenting window: UIWindow?) async throws`:
 
 1. checks the connection and throws `AppError.noInternetConnection` when offline, before any
    sheet;
 2. sets `isDeletingAccount`, so the deleting screen covers the app and the sheets appear over
    it;
-3. when `methods` has Apple, `disconnectApple`; then when it has Google, `disconnectGoogle`.
-   Each provider that returns false, or that can't be tried because `window` is nil, joins a
-   local still-connected list;
-4. calls `AccountDeletionService.deleteAccount()`, then signs out, and only then sets
+3. reads `authService.signInMethods()`, with the deleting screen already up, so a slow reload
+   shows as the deletion running rather than as a tap that does nothing, and a method linked
+   on another device is handled too;
+4. when the methods have Apple, `disconnectApple`; then when they have Google,
+   `disconnectGoogle`. Each provider that returns false, or that can't be tried because
+   `window` is nil, joins a local still-connected list;
+5. calls `AccountDeletionService.deleteAccount()`, then signs out, and only then sets
    `stillConnected` to the list.
 
-The methods come from the confirmation the user saw, so what happens is what it said: Delete
-hands the prompt it showed to `SettingsViewModel.deleteAccount(confirmed:userManager:)`, which
-passes its methods and the key window, found as `LoginViewModel.keyWindow` finds it. The window
-comes through an init parameter, so tests can supply one.
+`SettingsViewModel.deleteAccount(userManager:)` passes the key window, found as
+`LoginViewModel.keyWindow` finds it. The window comes through an init parameter, so tests can
+supply one.
 
 A failed function call keeps MW-41's handling: when the session check finds the account gone
 (a lost reply), it sets `stillConnected` before returning, as a completed deletion does;
@@ -133,11 +119,7 @@ Every new string ships with zh-TW:
 
 | English | zh-TW |
 |---|---|
-| email / Apple / Google | 電子郵件 / Apple / Google |
-| You sign in with %@. | 你使用%@登入。 |
-| Next, Apple asks you to confirm it's you, to disconnect Medal Wall. You can close it; your account is still deleted. | 接下來 Apple 會請你確認身分，以中斷與 Medal Wall 的連結。你可以關閉它，帳號仍會刪除。 |
-| Next, Google may ask you … close it; … | 接下來 Google 可能會請你確認身分，以中斷與 Medal Wall 的連結。你可以關閉它，帳號仍會刪除。 |
-| Next, Apple and Google may ask you … close them; … | 接下來 Apple 和 Google 可能會請你確認身分，以中斷與 Medal Wall 的連結。你可以關閉它們，帳號仍會刪除。 |
+| If you sign in with Apple or Google, it may ask you to confirm it's you, to disconnect Medal Wall. You can close it; your account is still deleted. | 若你使用 Apple 或 Google 登入，接下來可能會請你確認身分，以中斷與 Medal Wall 的連結。你可以關閉它，帳號仍會刪除。 |
 | Medal Wall is still connected | Medal Wall 仍保持連結 |
 | Apple only | 你的帳號已刪除，但 Medal Wall 仍連結著你的 Apple 帳號。若要移除：設定 › 你的名稱 › 使用 Apple 登入。 |
 | Google only | 你的帳號已刪除，但 Medal Wall 仍連結著你的 Google 帳戶。若要移除：myaccount.google.com › 連結的應用程式 › Medal Wall。 |
@@ -149,10 +131,10 @@ Every new string ships with zh-TW:
 `StubAuthService` gains scripted `signInMethods`, `disconnectApple` and `disconnectGoogle`
 results and records the order of calls, so `UserManagerDeleteAccountTests` cover the sequence,
 the best-effort rule and the list; the tests pass a window made on the test host's scene,
-since iOS 26 deprecates a window without one. `DeletePrompt`,
-`StillConnectedNotice`, `SettingsViewModel` and `LoginViewModel` are unit-tested, the wording and
-its zh-TW in `AccountDisconnectStringTests`, and the catalog keys in `StringCatalogTests`. The two sheets, the reload, the revoke and the disconnect run
-only on a device, and are checked there.
+since iOS 26 deprecates a window without one. `DeletePrompt`, `StillConnectedNotice`,
+`SettingsViewModel` and `LoginViewModel` are unit-tested, the wording and its zh-TW in
+`AccountDisconnectStringTests`, and the catalog keys in `StringCatalogTests`. The two sheets,
+the reload, the revoke and the disconnect run only on a device, and are checked there.
 
 ## Risks / Trade-offs
 
@@ -163,7 +145,13 @@ only on a device, and are checked there.
 - [The phone's Apple ID isn't the one linked, as for an account first made on another phone]
   → the check refuses it and the notice tells the user where to remove Medal Wall.
 - [Apple's sheet reads like signing in, which may surprise someone deleting] → the confirmation
-  says just before it that Apple asks to confirm it's them, and that closing it is fine.
+  says just before it that Apple or Google may ask to confirm it's them, and that closing it is
+  fine.
+- [An account that signs in only with email reads a paragraph about Apple and Google] → it
+  starts with "If you sign in with", and naming the account's methods would need a server read
+  before the alert, which on a slow connection makes the tap look broken.
+- [The reload after Delete stalls] → the deleting screen stays up meanwhile, as it would for the
+  server deletion; when the reload fails, the methods the device knows are used.
 - [The account picked in a sheet is another of the user's own Medal Wall accounts] → it is
   disconnected too; that account keeps working, and its next Apple or Google sign-in asks for
   permission again.
@@ -177,9 +165,6 @@ only on a device, and are checked there.
 - [`UserManager` now takes a `UIWindow`, the first UI type in it] → it only passes it on to the
   auth service; the alternative, running the sheets in `SettingsViewModel`, would split the
   order and the best-effort rule across two types.
-- [The modified "Delete Account From Settings" requirement drops the "Same confirmation for
-  every sign-in method" scenario, which `openspec archive` refuses] → merge that requirement
-  into `openspec/specs/account-deletion/spec.md` by hand, then archive with `--skip-specs`.
 
 ## Migration Plan
 

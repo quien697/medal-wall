@@ -2,26 +2,14 @@
 
 ### Requirement: Delete Account From Settings
 A signed-in user SHALL be able to delete their account from Settings. Tapping Delete account
-SHALL read the account's sign-in methods again from the server, using the methods the device
-already knows when that fails or takes more than two seconds, and SHALL then ask for
-confirmation with the title "Delete account?". When no method is known, as when the session has
-just ended, no confirmation SHALL show. The message's first paragraph SHALL name the methods on
-its own line, "You sign in with …", listing those linked among email, Apple and Google in that
-order, joined as iOS joins a list in the language the confirmation is shown in, with the
-device's region ("email, Apple, and Google", without the comma before "and" in British
-English), followed by "Your medals, photos and profile will be permanently
-deleted. Races you added stay for other runners." When Apple or Google is linked, the next
-paragraph SHALL say what follows, naming only the linked providers:
-
-- Apple only: "Next, Apple asks you to confirm it's you, to disconnect Medal Wall. You can
-  close it; your account is still deleted."
-- Google only: "Next, Google may ask you to confirm it's you, to disconnect Medal Wall. You can
-  close it; your account is still deleted."
-- Both: "Next, Apple and Google may ask you to confirm it's you, to disconnect Medal Wall. You
-  can close them; your account is still deleted."
-
-The last paragraph SHALL be "This can't be undone." The alert SHALL offer Cancel and Delete.
-Cancel SHALL change nothing. Delete SHALL start the deletion (see Disconnect Apple and Google).
+SHALL first ask for confirmation with the title "Delete account?" and the message "Your
+medals, photos and profile will be permanently deleted. Races you added stay for other
+runners.", then "If you sign in with Apple or Google, it may ask you to confirm it's you, to
+disconnect Medal Wall. You can close it; your account is still deleted.", then "This can't be
+undone.", each as its own paragraph, whichever sign-in methods the account has. The
+confirmation SHALL show at once, reading nothing from the server. The alert SHALL offer Cancel
+and Delete. Cancel SHALL change nothing. Delete SHALL start the deletion (see Disconnect Apple
+and Google).
 
 #### Scenario: User confirms
 - **WHEN** a signed-in user taps Delete account and then Delete
@@ -31,53 +19,14 @@ Cancel SHALL change nothing. Delete SHALL start the deletion (see Disconnect App
 - **WHEN** a signed-in user taps Delete account and then Cancel
 - **THEN** nothing is deleted, no sheet is shown, and Settings shows as before
 
-#### Scenario: Email-only account
-- **WHEN** a user whose account signs in only with an email link taps Delete account
-- **THEN** the message reads "You sign in with email.", then what is deleted and what stays,
-  then "This can't be undone.", with no paragraph about Apple or Google
+#### Scenario: Same confirmation for every sign-in method
+- **WHEN** users whose accounts sign in with Apple, with Google, with an email link, or with
+  several of these tap Delete account
+- **THEN** each sees the same three-paragraph confirmation
 
-#### Scenario: Apple-only account
-- **WHEN** a user whose account signs in only with Apple taps Delete account
-- **THEN** the message names Apple, then says "Next, Apple asks you to confirm it's you, to
-  disconnect Medal Wall. You can close it; your account is still deleted."
-
-#### Scenario: Google-only account
-- **WHEN** a user whose account signs in only with Google taps Delete account
-- **THEN** the message names Google, then says "Next, Google may ask you to confirm it's you,
-  to disconnect Medal Wall. You can close it; your account is still deleted."
-
-#### Scenario: Account with every method
-- **WHEN** a user whose account signs in with an email link, Apple and Google taps Delete
-  account
-- **THEN** the message starts "You sign in with" and the three joined as one list, and says
-  "Next, Apple and Google may ask you to confirm it's you, to disconnect Medal Wall. You can
-  close them; your account is still deleted."
-
-#### Scenario: Method linked on another device
-- **WHEN** a user signed in on this phone with an email link, has since linked Google on
-  another device, and taps Delete account
-- **THEN** the confirmation names email and Google
-
-#### Scenario: Methods can't be read again
-- **WHEN** reading the sign-in methods from the server fails, or takes more than two seconds,
-  as the user taps Delete account
-- **THEN** the confirmation names the methods the device already knows
-
-#### Scenario: No sign-in method known
-- **WHEN** the session has just ended, so no sign-in method can be read, as the user taps
-  Delete account
-- **THEN** no confirmation shows
-
-#### Scenario: Device in a language the app doesn't have
-- **WHEN** the app's language follows the device, the device is in French, and a user whose
-  account signs in with every method taps Delete account
-- **THEN** the confirmation, the method names and the list joining them are all in English
-
-#### Scenario: Confirmation in Traditional Chinese
-- **WHEN** the app's language is Traditional Chinese and a user whose account signs in with
-  every method taps Delete account
-- **THEN** the confirmation, the method names and the list joining them are in Traditional
-  Chinese
+#### Scenario: Slow connection
+- **WHEN** a signed-in user taps Delete account on a slow connection
+- **THEN** the confirmation shows at once
 
 ### Requirement: Server Deletion
 Once the user has confirmed and the linked providers have been handled (see Disconnect Apple
@@ -177,10 +126,11 @@ again SHALL handle the linked providers again and finish the deletion.
 ## ADDED Requirements
 
 ### Requirement: Disconnect Apple and Google
-After Delete and the connection check, the app SHALL show the "Deleting your account…" screen
-and then handle each provider linked to the account, whichever method this session signed in
-with: Apple first, then Google. Only then SHALL it call the `deleteAccount` function. The
-providers' sheets SHALL appear over the deleting screen.
+After Delete and the connection check, the app SHALL show the "Deleting your account…" screen,
+read the account's sign-in methods again from the server, using the methods the device already
+knows when that fails, and then handle each provider linked to the account, whichever method
+this session signed in with: Apple first, then Google. Only then SHALL it call the
+`deleteAccount` function. The providers' sheets SHALL appear over the deleting screen.
 
 - **Apple:** the app SHALL show Apple's sign-in sheet and revoke the Apple tokens it returns.
   Apple SHALL count as disconnected only when that Apple ID is the one linked to the account.
@@ -225,6 +175,15 @@ with an email link SHALL see no sheet.
 - **WHEN** a user signed in with an email link deletes an account that also has Apple and
   Google sign-in, and confirms each
 - **THEN** Apple is revoked, then Google is disconnected, then the function is called
+
+#### Scenario: Method linked on another device
+- **WHEN** a user signed in on this phone with an email link, who has since linked Google on
+  another device, deletes the account
+- **THEN** Google is handled before the function is called
+
+#### Scenario: Methods can't be read again
+- **WHEN** reading the sign-in methods from the server fails after Delete
+- **THEN** the providers the device already knows are handled, and the account is deleted
 
 #### Scenario: Apple's sheet closed
 - **WHEN** a user whose account has Apple and Google sign-in closes Apple's sheet
