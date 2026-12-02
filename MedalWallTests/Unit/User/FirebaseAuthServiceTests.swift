@@ -5,6 +5,7 @@
 //  Created by Quien on 2026-10-03.
 //
 
+import FirebaseAuth
 import Foundation
 import Testing
 
@@ -80,5 +81,26 @@ struct FirebaseAuthServiceTests {
   @Test("Apple's cancel code from another domain is a failure, not a cancel")
   func testOtherDomainIsNotAppleCancellation() {
     #expect(!FirebaseAuthService.isAppleCancellation(NSError(domain: NSURLErrorDomain, code: 1001)))
+  }
+
+  // MARK: - Sign-in methods
+  @Test("provider IDs map to email, Apple and Google, in that order")
+  func testProviderIDsMapInOrder() {
+    let providerIDs = [AuthProviderID.google, .email, .apple].map(\.rawValue)
+
+    #expect(
+      FirebaseAuthService.signInMethods(providerIDs: providerIDs) == [.email, .apple, .google])
+  }
+
+  @Test("providers the app doesn't offer are left out")
+  func testOtherProvidersAreLeftOut() {
+    let providerIDs = [AuthProviderID.phone, .email, .gitHub].map(\.rawValue)
+
+    #expect(FirebaseAuthService.signInMethods(providerIDs: providerIDs) == [.email])
+  }
+
+  @Test("an account with no providers has no methods")
+  func testNoProvidersHaveNoMethods() {
+    #expect(FirebaseAuthService.signInMethods(providerIDs: []).isEmpty)
   }
 }

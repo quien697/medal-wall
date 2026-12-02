@@ -104,6 +104,7 @@
 				Models/Race/RaceEvent.swift,
 				Models/Shared/Place.swift,
 				Models/User/Gender.swift,
+				Models/User/SignInMethod.swift,
 				Models/User/User.swift,
 				"Models/User/User+Computed.swift",
 				Models/User/UserName.swift,
@@ -136,6 +137,7 @@
 				Shared/UIModels/ItemEditMode.swift,
 				Shared/UIModels/LoadSequence.swift,
 				Shared/UIModels/PhotoSlotContent.swift,
+				Shared/UIModels/StillConnectedNotice.swift,
 			);
 			target = 60B570BE2EA616CA000B3FDE /* MedalWallTests */;
 		};

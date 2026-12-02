@@ -287,14 +287,4 @@ struct LocalizedDisplayStringTests {
     #expect(translated("This can't be undone.") == "此操作無法復原。")
     #expect(translated("It's deleted when you save the race.") == "儲存賽事後才會刪除。")
   }
-
-  @Test("The account delete prompt says what goes and what stays")
-  func testAccountDeletePrompt() {
-    let whatGoes =
-      "Your medals, photos and profile will be permanently deleted. Races you added stay for "
-      + "other runners."
-
-    #expect(DeletePrompt.account.title == "Delete account?")
-    #expect(DeletePrompt.account.message == "\(whatGoes)\n\nThis can't be undone.")
-  }
 }

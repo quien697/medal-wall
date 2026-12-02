@@ -42,6 +42,20 @@ protocol AuthService {
 
   /// Emails a sign-in link to `email` that opens back into the app.
   func sendSignInLink(to email: String) async throws
+
+  /// The signed-in account's sign-in methods, read again from the server so one linked on
+  /// another device shows; when that fails, the ones this device already knows.
+  func signInMethods() async -> [SignInMethod]
+
+  /// Shows Apple's sheet over `window` and, when the Apple ID picked is the one linked to the
+  /// account, revokes Medal Wall's Apple tokens. Returns whether they were revoked; a closed
+  /// sheet, another Apple ID or a failure returns false.
+  func disconnectApple(presenting window: UIWindow) async -> Bool
+
+  /// Disconnects Medal Wall from the Google account linked to the account, through the phone's
+  /// saved Google sign-in or Google's sheet over `window`. Returns whether it was disconnected;
+  /// a closed sheet, another Google account or a failure returns false.
+  func disconnectGoogle(presenting window: UIWindow) async -> Bool
 }
 
 final class FirebaseAuthService: AuthService {
@@ -271,5 +285,97 @@ final class FirebaseAuthService: AuthService {
     let credential = GoogleAuthProvider.credential(withIDToken: idToken, accessToken: accessToken)
 
     return try await Auth.auth().signIn(with: credential)
+  }
+
+  // MARK: - Functions -> Account deletion
+  /// Reloads the signed-in user, so a method linked on another device or the web shows, and
+  /// returns its methods. When the reload fails, the methods already known are used.
+  func signInMethods() async -> [SignInMethod] {
+    try? await Auth.auth().currentUser?.reload()
+    let providerIDs = Auth.auth().currentUser?.providerData.map(\.providerID) ?? []
+    return Self.signInMethods(providerIDs: providerIDs)
+  }
+
+  /// The methods behind an account's Firebase provider IDs, in `SignInMethod` order; providers
+  /// the app doesn't offer are left out.
+  static func signInMethods(providerIDs: [String]) -> [SignInMethod] {
+    SignInMethod.allCases.filter { providerIDs.contains(providerID(of: $0)) }
+  }
+
+  /// Firebase's provider ID for `method`. An email-link account is filed under Firebase's email
+  /// provider, the same one password accounts use, so its ID is `AuthProviderID.email`.
+  static func providerID(of method: SignInMethod) -> String {
+    switch method {
+    case .email: AuthProviderID.email.rawValue
+    case .apple: AuthProviderID.apple.rawValue
+    case .google: AuthProviderID.google.rawValue
+    }
+  }
+
+  /// Shows Apple's sheet, asking for nothing, and revokes with its authorization code. Finishing
+  /// the sheet connects the phone's Apple ID to Medal Wall even when it isn't the account's own,
+  /// so its code is revoked either way, but only the account's own counts as disconnected.
+  /// Revoking needs the account to still exist, so it runs before the server deletion.
+  @MainActor
+  func disconnectApple(presenting window: UIWindow) async -> Bool {
+    guard let linkedAppleID = Self.linkedAccount(.apple)?.uid else { return false }
+
+    let request = ASAuthorizationAppleIDProvider().createRequest()
+    let delegate = AppleSignInDelegate(anchor: window)
+    let controller = ASAuthorizationController(authorizationRequests: [request])
+    controller.delegate = delegate
+    controller.presentationContextProvider = delegate
+    controller.performRequests()
+
+    guard let authorization = try? await delegate.waitForAuthorization(),
+      let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
+      let codeData = credential.authorizationCode,
+      let authorizationCode = String(data: codeData, encoding: .utf8)
+    else { return false }
+
+    do {
+      try await Auth.auth().revokeToken(withAuthorizationCode: authorizationCode)
+    } catch {
+      return false
+    }
+    return credential.user == linkedAppleID
+  }
+
+  /// Uses the phone's saved Google sign-in when it is the linked account, since Firebase's
+  /// sign-out leaves it in place; otherwise Google's sheet, suggesting the linked email.
+  /// Whichever account is then signed in is disconnected: a different one picked in the sheet
+  /// loses the access it just granted, though only the linked one counts as disconnected. A
+  /// failed disconnect signs out of GoogleSignIn, so no account is left on the phone.
+  @MainActor
+  func disconnectGoogle(presenting window: UIWindow) async -> Bool {
+    guard let linkedAccount = Self.linkedAccount(.google),
+      let clientID = FirebaseApp.app()?.options.clientID
+    else { return false }
+
+    let googleSignIn = GIDSignIn.sharedInstance
+    googleSignIn.configuration = GIDConfiguration(clientID: clientID)
+
+    var googleUser = try? await googleSignIn.restorePreviousSignIn()
+    if googleUser?.userID != linkedAccount.uid {
+      guard let viewController = window.rootViewController,
+        let result = try? await googleSignIn.signIn(
+          withPresenting: viewController, hint: linkedAccount.email)
+      else { return false }
+      googleUser = result.user
+    }
+
+    do {
+      try await googleSignIn.disconnect()
+    } catch {
+      googleSignIn.signOut()
+      return false
+    }
+    return googleUser?.userID == linkedAccount.uid
+  }
+
+  /// The signed-in account's entry for `method`'s provider: the provider's own user ID and
+  /// email.
+  private static func linkedAccount(_ method: SignInMethod) -> (any UserInfo)? {
+    Auth.auth().currentUser?.providerData.first { $0.providerID == providerID(of: method) }
   }
 }

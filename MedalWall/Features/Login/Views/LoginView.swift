@@ -91,10 +91,35 @@ struct LoginView: View {
         userManager.signInError = nil
       }
     }
+    // `initial`: the deletion that left a provider connected ended before this screen appeared.
+    .onChange(of: userManager.stillConnected, initial: true) { _, providers in
+      if !providers.isEmpty {
+        viewModel.showStillConnected(providers)
+        userManager.stillConnected = []
+      }
+    }
+    .alert(item: $viewModel.stillConnectedNotice) { notice in
+      Alert(
+        title: Text(notice.title),
+        message: Text(notice.message),
+        dismissButton: .default(Text("OK"))
+      )
+    }
   }
 }
 
 #Preview {
   LoginView()
     .environment(UserManager())
+}
+
+#Preview("Still connected") {
+  LoginView()
+    .environment(
+      {
+        let userManager = UserManager()
+        userManager.stillConnected = [.apple, .google]
+        return userManager
+      }()
+    )
 }

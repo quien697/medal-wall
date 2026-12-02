@@ -225,6 +225,27 @@ struct StringCatalogTests {
     #expect(zhTWTable["Please tap Delete account to finish."] == "請點選「刪除帳號」以完成。")
   }
 
+  @Test("The sign-in disconnect's zh-TW strings ship translated")
+  func testSignInDisconnectKeysAreTranslated() {
+    let keys = [
+      "If you sign in with Apple or Google, it may ask you to confirm it's you, to disconnect "
+        + "Medal Wall. You can close it; your account is still deleted.",
+      "Medal Wall is still connected",
+      "Your account is deleted, but Medal Wall is still connected to your Apple Account. To "
+        + "remove it: Settings › your name › Sign in with Apple.",
+      "Your account is deleted, but Medal Wall is still connected to your Google Account. To "
+        + "remove it: myaccount.google.com › Linked apps › Medal Wall.",
+      "Your account is deleted, but Medal Wall is still connected to:",
+      "Apple Account: Settings › your name › Sign in with Apple",
+      "Google Account: myaccount.google.com › Linked apps › Medal Wall",
+      "OK"
+    ]
+
+    for key in keys {
+      #expect(zhTWTable[key] != nil, "missing zh-TW entry for \(key)")
+    }
+  }
+
   @Test("The label VoiceOver reads for a skeleton ships translated")
   func testSkeletonLabelIsTranslated() {
     #expect(zhTWTable["Loading"] == "載入中")
